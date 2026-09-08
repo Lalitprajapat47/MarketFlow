@@ -1,0 +1,123 @@
+// MarketFlow AI — Database Schema
+// Run `npx prisma generate` after installing dependencies,
+// and `npx prisma migrate dev --name init` once DATABASE_URL is set in .env
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------------
+// Auth
+// ------------------------------------------------------------
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  campaigns    Campaign[]
+
+  @@map("users")
+}
+
+// ------------------------------------------------------------
+// Core marketing automation models
+// (Content generation + queue fields land in Phase 3/5;
+//  the columns are already modeled here so later phases don't
+//  require a breaking schema change.)
+// ------------------------------------------------------------
+
+enum CampaignStatus {
+  DRAFT
+  QUEUED
+  GENERATING
+  READY
+  FAILED
+}
+
+enum ContentTone {
+  PROFESSIONAL
+  CASUAL
+  ENERGETIC
+  LUXURY
+}
+
+model Campaign {
+  id           String         @id @default(cuid())
+  userId       String
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  productName  String
+  description  String
+  price        Float?
+  audience     String?
+  tone         ContentTone    @default(PROFESSIONAL)
+  imageUrl     String?
+
+  status       CampaignStatus @default(DRAFT)
+
+  content      CampaignContent?
+  scheduledPosts ScheduledPost[]
+
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([userId])
+  @@map("campaigns")
+}
+
+model CampaignContent {
+  id                String   @id @default(cuid())
+  campaignId        String   @unique
+  campaign          Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  seoTitle          String?
+  blogMarkdown      String?
+  xPost             String?
+  linkedinPost      String?
+  instagramCaption  String?
+  hashtags          String[] @default([])
+  generatedImageUrl String?
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("campaign_content")
+}
+
+enum Platform {
+  LINKEDIN
+  X
+  WORDPRESS
+}
+
+enum PostStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+model ScheduledPost {
+  id          String     @id @default(cuid())
+  campaignId  String
+  campaign    Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  platform    Platform
+  content     String
+  scheduledAt DateTime
+  status      PostStatus @default(PENDING)
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([campaignId])
+  @@map("scheduled_posts")
+}
