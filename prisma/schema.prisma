@@ -24,8 +24,28 @@ model User {
   updatedAt    DateTime   @updatedAt
 
   campaigns    Campaign[]
+  socialAccounts SocialAccount[]
 
   @@map("users")
+}
+
+model SocialAccount {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  platform     Platform
+  accountLabel String    // e.g. LinkedIn name, "@handle", or WordPress site URL
+  accessToken  String    // for WordPress this stores the Application Password
+  refreshToken String?
+  expiresAt    DateTime?
+  meta         Json?     // platform-specific extras (author URN, site URL, username…)
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([userId, platform])
+  @@map("social_accounts")
 }
 
 // ------------------------------------------------------------
@@ -80,6 +100,7 @@ model CampaignContent {
   campaign          Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   seoTitle          String?
+  metaDescription   String?
   blogMarkdown      String?
   xPost             String?
   linkedinPost      String?

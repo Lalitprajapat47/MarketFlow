@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { createCampaign } from "../actions";
+import { ImageUpload } from "@/components/dashboard/ImageUpload";
 
 export default function NewCampaignPage() {
   return (
@@ -73,6 +74,13 @@ export default function NewCampaignPage() {
               placeholder="College students"
             />
           </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-foreground">
+            Product image
+          </label>
+          <ImageUpload name="imageUrl" />
         </div>
 
         <div>

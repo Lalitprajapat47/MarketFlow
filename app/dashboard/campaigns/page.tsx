@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { Campaign } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
@@ -53,14 +54,27 @@ export default async function CampaignsPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {campaigns.map((c: Campaign) => (
-            <div
+            <Link
+              href={`/dashboard/campaigns/${c.id}`}
               key={c.id}
-              className="rounded-2xl border border-border bg-white p-5"
+              className="block rounded-2xl border border-border bg-white p-5 transition hover:border-navy hover:shadow-sm"
             >
-              <div className="mb-3 flex items-start justify-between">
-                <h3 className="font-semibold text-navy">{c.productName}</h3>
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  {c.imageUrl ? (
+                    <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg border border-border">
+                      <Image
+                        src={c.imageUrl}
+                        alt={c.productName}
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                  ) : null}
+                  <h3 className="font-semibold text-navy">{c.productName}</h3>
+                </div>
                 <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  className={`flex-shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
                     statusStyles[c.status]
                   }`}
                 >
@@ -74,7 +88,7 @@ export default async function CampaignsPage() {
                 <span>{c.audience || "General audience"}</span>
                 <span>{c.createdAt.toLocaleDateString()}</span>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}

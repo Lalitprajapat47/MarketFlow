@@ -89,14 +89,19 @@ export default async function DashboardPage() {
         ) : (
           <ul className="divide-y divide-border">
             {recentCampaigns.map((c: Campaign) => (
-              <li key={c.id} className="flex items-center justify-between py-3">
-                <div>
-                  <p className="font-medium text-navy">{c.productName}</p>
-                  <p className="text-sm text-muted">{c.audience || "General audience"}</p>
-                </div>
-                <span className="rounded-full bg-teal-soft px-3 py-1 text-xs font-semibold text-teal">
-                  {c.status}
-                </span>
+              <li key={c.id}>
+                <Link
+                  href={`/dashboard/campaigns/${c.id}`}
+                  className="flex items-center justify-between py-3 hover:opacity-80"
+                >
+                  <div>
+                    <p className="font-medium text-navy">{c.productName}</p>
+                    <p className="text-sm text-muted">{c.audience || "General audience"}</p>
+                  </div>
+                  <span className="rounded-full bg-teal-soft px-3 py-1 text-xs font-semibold text-teal">
+                    {c.status}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

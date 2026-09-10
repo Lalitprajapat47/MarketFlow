@@ -1,0 +1,148 @@
+import { generateJSON, generateImage, type GeneratedImage } from "./gemini";
+import type { Campaign } from "@prisma/client";
+
+// ------------------------------------------------------------
+// Step 1: Product Analysis
+// Every later step is built on top of this, so the blog and
+// social copy all stay consistent with the same positioning.
+// ------------------------------------------------------------
+
+export type ProductAnalysis = {
+  targetAudience: string;
+  sellingPoints: string[];
+  toneGuidance: string;
+};
+
+const analysisSchema = {
+  type: "object",
+  properties: {
+    targetAudience: { type: "string" },
+    sellingPoints: { type: "array", items: { type: "string" } },
+    toneGuidance: { type: "string" },
+  },
+  required: ["targetAudience", "sellingPoints", "toneGuidance"],
+};
+
+export async function analyzeProduct(
+  campaign: Campaign
+): Promise<ProductAnalysis> {
+  const prompt = `You are a marketing strategist. Analyze this product and return a JSON object.
+
+Product name: ${campaign.productName}
+Description: ${campaign.description}
+Price: ${campaign.price ?? "Not specified"}
+Stated audience: ${campaign.audience || "Not specified — infer a sensible one"}
+Desired tone: ${campaign.tone}
+
+Return:
+- targetAudience: a specific, one-sentence description of who this is for
+- sellingPoints: 3 to 5 short, concrete selling points (not generic fluff)
+- toneGuidance: one sentence describing how the copy should sound, consistent with the desired tone above`;
+
+  return generateJSON<ProductAnalysis>(prompt, analysisSchema);
+}
+
+// ------------------------------------------------------------
+// Step 2: Blog generation
+// ------------------------------------------------------------
+
+export type BlogContent = {
+  seoTitle: string;
+  metaDescription: string;
+  blogMarkdown: string;
+};
+
+const blogSchema = {
+  type: "object",
+  properties: {
+    seoTitle: { type: "string" },
+    metaDescription: { type: "string" },
+    blogMarkdown: { type: "string" },
+  },
+  required: ["seoTitle", "metaDescription", "blogMarkdown"],
+};
+
+export async function generateBlog(
+  campaign: Campaign,
+  analysis: ProductAnalysis
+): Promise<BlogContent> {
+  const prompt = `Write an SEO-optimized blog post promoting this product, in Markdown.
+
+Product: ${campaign.productName}
+Description: ${campaign.description}
+Target audience: ${analysis.targetAudience}
+Selling points: ${analysis.sellingPoints.join("; ")}
+Tone: ${analysis.toneGuidance}
+
+Return:
+- seoTitle: an SEO-friendly title (under 60 characters)
+- metaDescription: a meta description (under 155 characters)
+- blogMarkdown: a 300-500 word blog post in Markdown with a heading and short paragraphs, weaving in the selling points naturally. Do not invent statistics or claims that weren't given above.`;
+
+  return generateJSON<BlogContent>(prompt, blogSchema);
+}
+
+// ------------------------------------------------------------
+// Step 3: Social post generation
+// ------------------------------------------------------------
+
+export type SocialContent = {
+  xPost: string;
+  linkedinPost: string;
+  instagramCaption: string;
+  hashtags: string[];
+};
+
+const socialSchema = {
+  type: "object",
+  properties: {
+    xPost: { type: "string" },
+    linkedinPost: { type: "string" },
+    instagramCaption: { type: "string" },
+    hashtags: { type: "array", items: { type: "string" } },
+  },
+  required: ["xPost", "linkedinPost", "instagramCaption", "hashtags"],
+};
+
+export async function generateSocial(
+  campaign: Campaign,
+  analysis: ProductAnalysis
+): Promise<SocialContent> {
+  const prompt = `Write platform-specific social media copy for this product.
+
+Product: ${campaign.productName}
+Target audience: ${analysis.targetAudience}
+Selling points: ${analysis.sellingPoints.join("; ")}
+Tone: ${analysis.toneGuidance}
+
+Return:
+- xPost: under 280 characters, punchy, no more than 2 hashtags inline
+- linkedinPost: 3-5 sentences, slightly more professional framing
+- instagramCaption: short, engaging, can use emojis sparingly
+- hashtags: 5 to 8 relevant hashtags, without the # symbol`;
+
+  return generateJSON<SocialContent>(prompt, socialSchema);
+}
+
+// ------------------------------------------------------------
+// Step 4: Marketing banner image
+// Runs in parallel with the blog/social steps — all three are
+// downstream of the same product analysis (see the "AI Generators"
+// stage in the architecture diagram).
+// ------------------------------------------------------------
+
+export async function generateBannerImage(
+  campaign: Campaign,
+  analysis: ProductAnalysis
+): Promise<GeneratedImage> {
+  const prompt = `Create a clean, professional e-commerce marketing banner image for this product.
+
+Product: ${campaign.productName}
+Description: ${campaign.description}
+Key selling points: ${analysis.sellingPoints.join(", ")}
+Visual style: modern, well-lit, minimal background, product-advertisement style, suitable for social media.
+
+Do not render any text, letters, numbers or logos in the image — the app overlays the product name and price separately. Focus purely on an appealing visual representation of the product.`;
+
+  return generateImage(prompt);
+}
