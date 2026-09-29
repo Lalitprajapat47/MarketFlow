@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/auth";
 import { createSessionCookieValue } from "@/lib/session";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 const loginSchema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -10,6 +12,16 @@ const loginSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const { allowed } = await checkRateLimit(`login:${ip}`, 10, 15 * 60);
+  if (!allowed) {
+    logger.warn("Login rate limit exceeded", { ip });
+    return NextResponse.json(
+      { error: "Too many login attempts. Please try again in a few minutes." },
+      { status: 429 }
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = loginSchema.safeParse(body);
 
@@ -32,6 +44,7 @@ export async function POST(req: NextRequest) {
 
   const valid = await verifyPassword(password, user.passwordHash);
   if (!valid) {
+    logger.warn("Failed login attempt", { ip, email });
     return NextResponse.json(
       { error: "Invalid email or password." },
       { status: 401 }
@@ -43,6 +56,8 @@ export async function POST(req: NextRequest) {
     name: user.name,
     email: user.email,
   });
+
+  logger.info("User logged in", { userId: user.id });
 
   const res = NextResponse.json({ ok: true });
   res.cookies.set(cookie.name, cookie.value, {

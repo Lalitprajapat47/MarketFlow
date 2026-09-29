@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { createSessionCookieValue } from "@/lib/session";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 const registerSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -11,6 +13,16 @@ const registerSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const { allowed } = await checkRateLimit(`register:${ip}`, 5, 60 * 60);
+  if (!allowed) {
+    logger.warn("Register rate limit exceeded", { ip });
+    return NextResponse.json(
+      { error: "Too many accounts created from this network. Please try again later." },
+      { status: 429 }
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = registerSchema.safeParse(body);
 
@@ -41,6 +53,8 @@ export async function POST(req: NextRequest) {
     name: user.name,
     email: user.email,
   });
+
+  logger.info("New user registered", { userId: user.id });
 
   const res = NextResponse.json({ ok: true });
   res.cookies.set(cookie.name, cookie.value, {

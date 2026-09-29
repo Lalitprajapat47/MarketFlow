@@ -18,6 +18,7 @@ import { PUBLISHING_QUEUE_NAME, publishingQueue } from "../lib/queue";
 import { publishToLinkedIn } from "../lib/publishing/linkedin";
 import { publishToX } from "../lib/publishing/x";
 import { publishToWordPress } from "../lib/publishing/wordpress";
+import { logger } from "../lib/logger";
 
 const redisUrl = process.env.REDIS_URL;
 if (!redisUrl) {
@@ -45,9 +46,7 @@ async function publishDuePosts() {
     );
 
     if (!account) {
-      console.error(
-        `[publisher] no ${post.platform} account connected for post ${post.id}`
-      );
+      logger.error("No connected account for scheduled post", { postId: post.id, platform: post.platform });
       await prisma.scheduledPost.update({
         where: { id: post.id },
         data: { status: "FAILED" },
@@ -69,9 +68,9 @@ async function publishDuePosts() {
         where: { id: post.id },
         data: { status: "PUBLISHED" },
       });
-      console.log(`[publisher] published post ${post.id} to ${post.platform}`);
+      logger.info("Scheduled post published", { postId: post.id, platform: post.platform });
     } catch (err) {
-      console.error(`[publisher] failed to publish post ${post.id}:`, err);
+      logger.error("Scheduled post failed", { postId: post.id, error: String(err) });
       await prisma.scheduledPost.update({
         where: { id: post.id },
         data: { status: "FAILED" },
@@ -89,7 +88,7 @@ const worker = new Worker(
 );
 
 worker.on("failed", (job, err) => {
-  console.error("[publisher] scan job failed:", err.message);
+  logger.error("Publishing scan job failed", { error: err.message });
 });
 
 async function main() {
@@ -101,7 +100,7 @@ async function main() {
     { every: 60_000 },
     { name: "scan" }
   );
-  console.log("[publisher] scanning for due posts every 60s…");
+  logger.info("Publishing worker scanning every 60s");
 }
 
 main();
