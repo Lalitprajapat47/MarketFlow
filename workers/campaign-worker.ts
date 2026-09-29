@@ -19,6 +19,7 @@ import {
   generateBannerImage,
 } from "../lib/ai/generate";
 import { uploadBase64Image } from "../lib/cloudinary";
+import { logger } from "../lib/logger";
 import { CAMPAIGN_QUEUE_NAME, campaignEventsChannel, type CampaignJobData } from "../lib/queue";
 
 const redisUrl = process.env.REDIS_URL;
@@ -82,10 +83,10 @@ async function processJob(job: Job<CampaignJobData>) {
           imageResult.value.mimeType
         );
       } catch (uploadErr) {
-        console.error("Image upload failed:", uploadErr);
+        logger.error("Image upload failed", { campaignId, error: String(uploadErr) });
       }
     } else {
-      console.error("Banner image generation failed:", imageResult.reason);
+      logger.error("Banner image generation failed", { campaignId, error: String(imageResult.reason) });
     }
 
     await prisma.campaignContent.upsert({
@@ -135,11 +136,11 @@ const worker = new Worker<CampaignJobData>(CAMPAIGN_QUEUE_NAME, processJob, {
 });
 
 worker.on("completed", (job) => {
-  console.log(`[worker] campaign ${job.data.campaignId} — completed`);
+  logger.info("Campaign generation completed", { campaignId: job.data.campaignId });
 });
 
 worker.on("failed", (job, err) => {
-  console.error(`[worker] campaign ${job?.data.campaignId} — failed:`, err.message);
+  logger.error("Campaign generation failed", { campaignId: job?.data.campaignId, error: err.message });
 });
 
-console.log(`[worker] listening on queue "${CAMPAIGN_QUEUE_NAME}"…`);
+logger.info("Campaign worker listening", { queue: CAMPAIGN_QUEUE_NAME });

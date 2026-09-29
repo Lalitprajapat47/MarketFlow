@@ -140,6 +140,87 @@ npm run worker
 npm run publisher
 ```
 
+### New in Phase 7
+
+Production polish — the last phase from the synopsis.
+
+- **Docker** — a multi-stage `Dockerfile` builds one image used for all
+  three processes (web, worker, publisher), plus a `docker-compose.yml`
+  that also spins up local Postgres and Redis containers, matching the
+  architecture diagram from the synopsis exactly
+- **Rate limiting** — login and register are capped (10 attempts / 15 min,
+  5 accounts / hour per IP) using the **same Redis instance** already
+  configured for the job queue — no new service or env var needed
+- **Structured logging** — `lib/logger.ts` prints one-line JSON log
+  entries (timestamp, level, context) instead of raw `console.log`,
+  used throughout both workers and the auth routes so logs are easy to
+  filter in any hosting provider's log viewer
+- **Security headers** — `next.config.ts` now sends
+  `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` and a
+  restrictive `Permissions-Policy` on every response
+- `output: "standalone"` in `next.config.ts` — Next.js bundles only the
+  files actually needed at runtime, which is what keeps the Docker image
+  small instead of shipping the whole `node_modules`
+
+#### Running with Docker
+
+```bash
+docker compose up --build
+```
+
+This starts Postgres, Redis, the Next.js app, and both workers together.
+The first time, run migrations against the containerized database:
+
+```bash
+docker compose exec web npx prisma migrate deploy
+```
+
+Your `.env` file still needs the API keys (Gemini, Cloudinary, LinkedIn,
+X) — `docker-compose.yml` only overrides `DATABASE_URL` and `REDIS_URL`
+to point at the containers instead of Supabase/Upstash.
+
+#### Deploying to Render
+
+A `render.yaml` Blueprint is included, so Render can set up the web app
+in one go:
+
+1. Push this project to a GitHub repo
+2. Go to [render.com](https://render.com) → **New** → **Blueprint**, and
+   point it at your repo — it reads `render.yaml` automatically
+3. Render will ask you to fill in the secret env vars (everything marked
+   `sync: false` in `render.yaml` — `DATABASE_URL`, `AUTH_SECRET`,
+   `REDIS_URL`, `GEMINI_API_KEY`, etc.) — use the **same values** from
+   your local `.env`
+4. Once deployed, set `NEXT_PUBLIC_APP_URL` to the `.onrender.com` URL
+   Render gives you (needed for the LinkedIn/X OAuth redirect URIs — also
+   update the redirect URIs in your LinkedIn/X developer app settings to
+   match)
+5. Run the database migration once against your production database:
+   `DATABASE_URL="<your production URL>" npx prisma migrate deploy`
+   (run this from your own machine — it just needs network access to the
+   database)
+
+**Keep using Supabase/Neon and Upstash for `DATABASE_URL` and
+`REDIS_URL`** — don't switch to Render's own Postgres or Key Value.
+Render's free Postgres is deleted after 30 days, and Render has no free
+tier at all for Redis, so both would quietly break the project later.
+
+**About the worker and publisher:** Render's Background Worker service
+type has **no free tier** — it's ~$7/month each (~$14/month for both),
+since Render only offers a free tier for Web Services. For a college
+project, the zero-cost option is to deploy just the web app to Render
+and run `npm run worker` and `npm run publisher` **on your own laptop**
+whenever you're generating content or testing scheduling — they connect
+to the same cloud Postgres and Redis either way, so this works
+perfectly for demos and the viva. If you'd rather have them always-on,
+uncomment the two worker services at the bottom of `render.yaml` before
+deploying.
+
+One more free-tier quirk: Render's free web services spin down after 15
+minutes of no traffic, so the first request after a while takes about a
+minute to wake back up — worth mentioning if a demo starts with a
+noticeably slow first load.
+
 ## 1. Install dependencies
 
 ```bash
@@ -295,6 +376,8 @@ lib/
 ├── cloudinary.ts             # server-side base64 image upload (Phase 4)
 ├── redis.ts                  # shared Redis connection (Phase 5)
 ├── queue.ts                  # BullMQ queue definitions (Phase 5-6)
+├── logger.ts                  # structured JSON logging (Phase 7)
+├── rate-limit.ts              # Redis-backed rate limiting (Phase 7)
 ├── ai/
 │   ├── gemini.ts             # Gemini API wrapper (text JSON + image generation)
 │   └── generate.ts           # chained analyze → blog → social → image functions
@@ -305,6 +388,9 @@ workers/
 └── publishing-worker.ts      # scheduled-post publisher (`npm run publisher`)
 prisma/
 └── schema.prisma
+Dockerfile                    # multi-stage build, shared by web/worker/publisher
+docker-compose.yml            # full local stack: web + worker + publisher + db + redis
+render.yaml                   # Render Blueprint (web service; workers optional/commented)
 proxy.ts                     # route protection (Next.js 16's replacement for middleware.ts)
 ```
 
@@ -318,7 +404,9 @@ proxy.ts                     # route protection (Next.js 16's replacement for mi
 | 4 | ✅ AI marketing banner image generation (Gemini image model) |
 | 5 | ✅ Redis + BullMQ background job queue, real-time status via SSE |
 | 6 | ✅ OAuth publishing (LinkedIn, X) + WordPress + scheduling |
-| 7 | Docker, logging, rate limiting, deployment |
+| 7 | ✅ Docker, structured logging, rate limiting, security headers, deployment |
+
+**All 7 phases from the synopsis are now implemented.**
 
 ## Notes for the viva
 
@@ -370,3 +458,14 @@ proxy.ts                     # route protection (Next.js 16's replacement for mi
   scheduling one job per post — this keeps "cancel a scheduled post"
   as simple as deleting a database row, with nothing to cancel on the
   queue side.
+- **Why rate limit on Redis instead of in-memory?** An in-memory counter
+  only works if there's exactly one server process. The moment you run
+  more than one instance (or the worker and web app both touch it),
+  each process has its own counter and the limit becomes meaningless.
+  Redis is shared, so the limit holds regardless of how many instances
+  are running — which matters the moment this is actually deployed.
+- **Why one Dockerfile for three processes instead of three?** The web
+  app, campaign worker, and publishing worker all import the same
+  `lib/` code and need the same Prisma client. One image guarantees they
+  can never drift out of sync with each other; `docker-compose.yml`
+  just points each service at a different `command`.
