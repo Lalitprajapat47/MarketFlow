@@ -1,0 +1,84 @@
+# Full local stack matching the synopsis's architecture diagram:
+# Next.js + Worker + Publisher, backed by Postgres and Redis containers.
+#
+# DATABASE_URL and REDIS_URL are set here (pointing at the containers
+# below) rather than in .env, so this file works out of the box even
+# if your .env still has cloud (Supabase/Upstash) URLs in it for
+# non-Docker local development.
+#
+# Usage: docker compose up --build
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: marketflow
+      POSTGRES_PASSWORD: marketflow
+      POSTGRES_DB: marketflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://marketflow:marketflow@postgres:5432/marketflow
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["npx", "tsx", "workers/campaign-worker.ts"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://marketflow:marketflow@postgres:5432/marketflow
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  publisher:
+    build: .
+    restart: unless-stopped
+    command: ["npx", "tsx", "workers/publishing-worker.ts"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://marketflow:marketflow@postgres:5432/marketflow
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

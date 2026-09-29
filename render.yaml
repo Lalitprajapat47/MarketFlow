@@ -1,0 +1,72 @@
+# Render Blueprint — deploys the web app as a free-tier Web Service.
+#
+# Deliberately does NOT use Render's own Postgres or Key Value (Redis):
+# Render's free Postgres expires 30 days after creation, and Render has
+# no free tier at all for Redis or for background workers. Supabase/Neon
+# (Postgres) and Upstash (Redis) both stay free indefinitely, so this
+# blueprint expects DATABASE_URL and REDIS_URL to already point at those
+# — set them as secrets in the Render dashboard after the first deploy.
+#
+# The campaign-worker and publishing-worker are commented out below:
+# Render's Background Worker service type has no free tier (Starter
+# plan, ~$7/month each). For a student project, the simplest zero-cost
+# setup is to deploy just the web app here and run
+# `npm run worker` / `npm run publisher` locally when generating or
+# testing scheduled posts — they'll talk to the same cloud Postgres and
+# Redis either way. Uncomment the two worker services below if you'd
+# rather pay ~$14/month total to keep them always-on.
+
+services:
+  - type: web
+    name: marketflow-web
+    runtime: node
+    plan: free
+    buildCommand: npm install --legacy-peer-deps && npx prisma generate && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_SECRET
+        sync: false
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_IMAGE_MODEL
+        value: gemini-3.1-flash-image
+      - key: REDIS_URL
+        sync: false
+      - key: LINKEDIN_CLIENT_ID
+        sync: false
+      - key: LINKEDIN_CLIENT_SECRET
+        sync: false
+      - key: X_CLIENT_ID
+        sync: false
+      - key: X_CLIENT_SECRET
+        sync: false
+
+  # Uncomment to run the AI generation worker on Render (~$7/month —
+  # no free tier for background workers). Needs the same env vars as
+  # the web service above.
+  # - type: worker
+  #   name: marketflow-campaign-worker
+  #   runtime: node
+  #   plan: starter
+  #   buildCommand: npm install --legacy-peer-deps && npx prisma generate
+  #   startCommand: npx tsx workers/campaign-worker.ts
+
+  # Uncomment to run the scheduled-post publisher on Render (~$7/month).
+  # - type: worker
+  #   name: marketflow-publishing-worker
+  #   runtime: node
+  #   plan: starter
+  #   buildCommand: npm install --legacy-peer-deps && npx prisma generate
+  #   startCommand: npx tsx workers/publishing-worker.ts
