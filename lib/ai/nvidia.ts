@@ -8,7 +8,7 @@
 // describe the fields clearly, and we defensively strip markdown code
 // fences in case the model wraps its answer in ```json anyway.
 
-const DEFAULT_MODEL = "nvidia/nvidia-nemotron-nano-9b-v2";
+const DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b";
 
 export class NvidiaError extends Error {}
 
