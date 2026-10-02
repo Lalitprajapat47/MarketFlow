@@ -1,5 +1,20 @@
-import { generateJSON, generateImage, type GeneratedImage } from "./gemini";
+import { generateJSON as geminiGenerateJSON, generateImage, type GeneratedImage } from "./gemini";
+import { generateJSON as nvidiaGenerateJSON } from "./nvidia";
 import type { Campaign } from "@prisma/client";
+
+// Which provider handles TEXT generation (product analysis, blog, social
+// copy) is controlled by AI_TEXT_PROVIDER in .env — "gemini" (default)
+// or "nvidia". Image generation always uses Gemini's image model, since
+// Nemotron doesn't generate images.
+function generateStructured<T>(
+  prompt: string,
+  schema: Record<string, unknown>
+): Promise<T> {
+  if (process.env.AI_TEXT_PROVIDER === "nvidia") {
+    return nvidiaGenerateJSON<T>(prompt);
+  }
+  return geminiGenerateJSON<T>(prompt, schema);
+}
 
 // ------------------------------------------------------------
 // Step 1: Product Analysis
@@ -34,12 +49,12 @@ Price: ${campaign.price ?? "Not specified"}
 Stated audience: ${campaign.audience || "Not specified — infer a sensible one"}
 Desired tone: ${campaign.tone}
 
-Return:
+Return a JSON object with exactly these fields:
 - targetAudience: a specific, one-sentence description of who this is for
-- sellingPoints: 3 to 5 short, concrete selling points (not generic fluff)
+- sellingPoints: an array of 3 to 5 short, concrete selling points (not generic fluff)
 - toneGuidance: one sentence describing how the copy should sound, consistent with the desired tone above`;
 
-  return generateJSON<ProductAnalysis>(prompt, analysisSchema);
+  return generateStructured<ProductAnalysis>(prompt, analysisSchema);
 }
 
 // ------------------------------------------------------------
@@ -74,12 +89,12 @@ Target audience: ${analysis.targetAudience}
 Selling points: ${analysis.sellingPoints.join("; ")}
 Tone: ${analysis.toneGuidance}
 
-Return:
+Return a JSON object with exactly these fields:
 - seoTitle: an SEO-friendly title (under 60 characters)
 - metaDescription: a meta description (under 155 characters)
 - blogMarkdown: a 300-500 word blog post in Markdown with a heading and short paragraphs, weaving in the selling points naturally. Do not invent statistics or claims that weren't given above.`;
 
-  return generateJSON<BlogContent>(prompt, blogSchema);
+  return generateStructured<BlogContent>(prompt, blogSchema);
 }
 
 // ------------------------------------------------------------
@@ -115,20 +130,20 @@ Target audience: ${analysis.targetAudience}
 Selling points: ${analysis.sellingPoints.join("; ")}
 Tone: ${analysis.toneGuidance}
 
-Return:
+Return a JSON object with exactly these fields:
 - xPost: under 280 characters, punchy, no more than 2 hashtags inline
 - linkedinPost: 3-5 sentences, slightly more professional framing
 - instagramCaption: short, engaging, can use emojis sparingly
-- hashtags: 5 to 8 relevant hashtags, without the # symbol`;
+- hashtags: an array of 5 to 8 relevant hashtags, without the # symbol`;
 
-  return generateJSON<SocialContent>(prompt, socialSchema);
+  return generateStructured<SocialContent>(prompt, socialSchema);
 }
 
 // ------------------------------------------------------------
 // Step 4: Marketing banner image
-// Runs in parallel with the blog/social steps — all three are
-// downstream of the same product analysis (see the "AI Generators"
-// stage in the architecture diagram).
+// Always uses Gemini's image model regardless of AI_TEXT_PROVIDER —
+// runs in parallel with the blog/social steps, all downstream of the
+// same product analysis.
 // ------------------------------------------------------------
 
 export async function generateBannerImage(
