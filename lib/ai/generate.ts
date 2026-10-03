@@ -1,5 +1,6 @@
-import { generateJSON as geminiGenerateJSON, generateImage, type GeneratedImage } from "./gemini";
+import { generateJSON as geminiGenerateJSON, generateImage as geminiGenerateImage, type GeneratedImage } from "./gemini";
 import { generateJSON as nvidiaGenerateJSON } from "./nvidia";
+import { generateImagePollinations } from "./pollinations";
 import type { Campaign } from "@prisma/client";
 
 // Which provider handles TEXT generation (product analysis, blog, social
@@ -159,5 +160,11 @@ Visual style: modern, well-lit, minimal background, product-advertisement style,
 
 Do not render any text, letters, numbers or logos in the image — the app overlays the product name and price separately. Focus purely on an appealing visual representation of the product.`;
 
-  return generateImage(prompt);
+  // AI_IMAGE_PROVIDER in .env: "gemini" (default) or "pollinations" —
+  // Pollinations needs no API key at all, useful when Gemini's image
+  // model is overloaded or rate-limited.
+  if (process.env.AI_IMAGE_PROVIDER === "pollinations") {
+    return generateImagePollinations(prompt);
+  }
+  return geminiGenerateImage(prompt);
 }
