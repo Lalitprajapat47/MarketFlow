@@ -151,14 +151,12 @@ export async function generateBannerImage(
   campaign: Campaign,
   analysis: ProductAnalysis
 ): Promise<GeneratedImage> {
-  const prompt = `Create a clean, professional e-commerce marketing banner image for this product.
+  const prompt = `Professional e-commerce product photography of: ${campaign.productName} — ${campaign.description}.
+Key selling points to visually reflect: ${analysis.sellingPoints.join(", ")}.
 
-Product: ${campaign.productName}
-Description: ${campaign.description}
-Key selling points: ${analysis.sellingPoints.join(", ")}
-Visual style: modern, well-lit, minimal background, product-advertisement style, suitable for social media.
+Style: studio product shot, centered composition, plain solid-color or softly gradient background, clean studio lighting, high-end catalog/advertisement photography, sharp focus on the product only.
 
-Do not render any text, letters, numbers or logos in the image — the app overlays the product name and price separately. Focus purely on an appealing visual representation of the product.`;
+Strictly avoid: any human hands, people, body parts, lifestyle or candid settings, cluttered backgrounds, text, letters, numbers, logos or watermarks. The product must be the only subject, isolated against a simple background, like a premium product listing photo.`;
 
   // AI_IMAGE_PROVIDER in .env: "gemini" (default) or "pollinations" —
   // Pollinations needs no API key at all, useful when Gemini's image
