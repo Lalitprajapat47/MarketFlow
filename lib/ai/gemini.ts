@@ -122,3 +122,72 @@ export async function generateImage(prompt: string): Promise<GeneratedImage> {
     mimeType: imagePart.inlineData.mimeType || "image/png",
   };
 }
+
+// ------------------------------------------------------------
+// Image EDITING — takes the user's own uploaded product photo and
+// transforms it (background, lighting, polish) instead of generating
+// an unrelated image from text alone. Same "Nano Banana" model family
+// supports multimodal input: an image part + a text instruction.
+// ------------------------------------------------------------
+
+export async function editImage(
+  inputBase64: string,
+  inputMimeType: string,
+  instructionPrompt: string
+): Promise<GeneratedImage> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new GeminiError(
+      "GEMINI_API_KEY is not set. Add it to .env — get a free key at https://aistudio.google.com/apikey"
+    );
+  }
+
+  const model = process.env.GEMINI_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { inlineData: { mimeType: inputMimeType, data: inputBase64 } },
+            { text: instructionPrompt },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseModalities: ["IMAGE"],
+        imageConfig: { aspectRatio: "1:1" },
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new GeminiError(
+      `Gemini image-edit request failed (${res.status}): ${body.slice(0, 300)}`
+    );
+  }
+
+  const data = await res.json();
+  const parts = data?.candidates?.[0]?.content?.parts ?? [];
+  const imagePart = parts.find(
+    (p: { inlineData?: { data?: string; mimeType?: string } }) =>
+      p.inlineData?.data
+  );
+
+  if (!imagePart?.inlineData?.data) {
+    throw new GeminiError("Gemini did not return an edited image.");
+  }
+
+  return {
+    base64: imagePart.inlineData.data,
+    mimeType: imagePart.inlineData.mimeType || "image/png",
+  };
+}
