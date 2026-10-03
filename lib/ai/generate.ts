@@ -1,4 +1,4 @@
-import { generateJSON as geminiGenerateJSON, generateImage as geminiGenerateImage, type GeneratedImage } from "./gemini";
+import { generateJSON as geminiGenerateJSON, generateImage as geminiGenerateImage, editImage as geminiEditImage, type GeneratedImage } from "./gemini";
 import { generateJSON as nvidiaGenerateJSON } from "./nvidia";
 import { generateImagePollinations } from "./pollinations";
 import type { Campaign } from "@prisma/client";
@@ -147,10 +147,49 @@ Return a JSON object with exactly these fields:
 // same product analysis.
 // ------------------------------------------------------------
 
+async function fetchAsBase64(url: string): Promise<{ base64: string; mimeType: string }> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch uploaded product image (${res.status})`);
+  }
+  const arrayBuffer = await res.arrayBuffer();
+  const base64 = Buffer.from(arrayBuffer).toString("base64");
+  const mimeType = res.headers.get("content-type") || "image/jpeg";
+  return { base64, mimeType };
+}
+
 export async function generateBannerImage(
   campaign: Campaign,
   analysis: ProductAnalysis
 ): Promise<GeneratedImage> {
+  // Preferred path: if the user uploaded their own product photo, turn
+  // THAT photo into a banner (via Gemini's image-editing mode) instead
+  // of generating an unrelated image from text alone — the product in
+  // the banner should actually be the product they uploaded.
+  if (campaign.imageUrl) {
+    try {
+      const input = await fetchAsBase64(campaign.imageUrl);
+      const editPrompt = `Transform this exact product photo into a clean, professional e-commerce marketing banner.
+
+Keep the product itself completely unchanged — do not alter its shape, color, design or any identifying details. Only improve the presentation:
+- Replace the background with a clean, solid or subtly gradient studio background
+- Apply professional studio lighting
+- Remove any distracting elements, hands, fingers, or clutter visible in the original photo
+- Make it look like a premium product-listing photo, centered composition
+
+Do not add any text, letters, numbers, logos or watermarks to the image.`;
+      return await geminiEditImage(input.base64, input.mimeType, editPrompt);
+    } catch (err) {
+      console.error(
+        "Image-to-image editing failed, falling back to text-to-image:",
+        err
+      );
+      // fall through to text-to-image generation below
+    }
+  }
+
+  // Fallback: no uploaded photo, or editing failed — generate a fresh
+  // image from the text description instead.
   const prompt = `Professional e-commerce product photography of: ${campaign.productName} — ${campaign.description}.
 Key selling points to visually reflect: ${analysis.sellingPoints.join(", ")}.
 
@@ -160,7 +199,8 @@ Strictly avoid: any human hands, people, body parts, lifestyle or candid setting
 
   // AI_IMAGE_PROVIDER in .env: "gemini" (default) or "pollinations" —
   // Pollinations needs no API key at all, useful when Gemini's image
-  // model is overloaded or rate-limited.
+  // model is overloaded or rate-limited. It only does text-to-image,
+  // not editing the uploaded photo.
   if (process.env.AI_IMAGE_PROVIDER === "pollinations") {
     return generateImagePollinations(prompt);
   }
