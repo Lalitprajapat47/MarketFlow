@@ -1,6 +1,8 @@
 import { generateJSON as geminiGenerateJSON, generateImage as geminiGenerateImage, editImage as geminiEditImage, type GeneratedImage } from "./gemini";
 import { generateJSON as nvidiaGenerateJSON } from "./nvidia";
 import { generateImagePollinations } from "./pollinations";
+import { removeBackground } from "./background-removal";
+import { compositeBanner } from "./composite-banner";
 import type { Campaign } from "@prisma/client";
 
 // Which provider handles TEXT generation (product analysis, blog, social
@@ -162,10 +164,28 @@ export async function generateBannerImage(
   campaign: Campaign,
   analysis: ProductAnalysis
 ): Promise<GeneratedImage> {
-  // Preferred path: if the user uploaded their own product photo, turn
-  // THAT photo into a banner (via Gemini's image-editing mode) instead
-  // of generating an unrelated image from text alone — the product in
-  // the banner should actually be the product they uploaded.
+  // Tier 1 (most reliable): deterministic background removal + compositing.
+  // This is NOT generative AI — it's a detection model that cuts the
+  // actual uploaded product out and `sharp` places it on a clean
+  // background. Same input always gives the same product back, so
+  // there's no risk of an unrelated image coming out.
+  if (campaign.imageUrl && process.env.POOF_API_KEY) {
+    try {
+      const cutout = await removeBackground(campaign.imageUrl);
+      const composited = await compositeBanner(cutout);
+      return { base64: composited.toString("base64"), mimeType: "image/png" };
+    } catch (err) {
+      console.error(
+        "Background removal/compositing failed, falling back to AI editing:",
+        err
+      );
+      // fall through to tier 2
+    }
+  }
+
+  // Tier 2: if the user uploaded their own product photo, try turning
+  // THAT photo into a banner via Gemini's generative image-editing mode
+  // instead of generating an unrelated image from text alone.
   if (campaign.imageUrl) {
     try {
       const input = await fetchAsBase64(campaign.imageUrl);
@@ -184,12 +204,14 @@ Do not add any text, letters, numbers, logos or watermarks to the image.`;
         "Image-to-image editing failed, falling back to text-to-image:",
         err
       );
-      // fall through to text-to-image generation below
+      // fall through to tier 3
     }
   }
 
-  // Fallback: no uploaded photo, or editing failed — generate a fresh
-  // image from the text description instead.
+  // Tier 3 (last resort): no uploaded photo, or both tiers above
+  // failed — generate a fresh image from the text description instead.
+  // This is the only tier where the output product may look different
+  // from what was actually uploaded.
   const prompt = `Professional e-commerce product photography of: ${campaign.productName} — ${campaign.description}.
 Key selling points to visually reflect: ${analysis.sellingPoints.join(", ")}.
 
