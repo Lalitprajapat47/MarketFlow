@@ -164,11 +164,39 @@ export async function generateBannerImage(
   campaign: Campaign,
   analysis: ProductAnalysis
 ): Promise<GeneratedImage> {
-  // Tier 1 (most reliable): deterministic background removal + compositing.
-  // This is NOT generative AI — it's a detection model that cuts the
-  // actual uploaded product out and `sharp` places it on a clean
-  // background. Same input always gives the same product back, so
-  // there's no risk of an unrelated image coming out.
+  // Tier 1 (best quality): generative image-editing on the user's own
+  // uploaded photo via Gemini. This is the only tier capable of dramatic,
+  // ad-quality results — colored rim lighting, atmosphere/smoke,
+  // reflections — while still preserving the actual product (logo,
+  // shape, color) from the uploaded photo. Can occasionally fail when
+  // Gemini's free tier is under heavy demand, which is what tier 2 is for.
+  if (campaign.imageUrl) {
+    try {
+      const input = await fetchAsBase64(campaign.imageUrl);
+      const editPrompt = `Transform this exact product photo into a premium, dramatic advertisement-quality marketing banner — the kind of image used in high-end tech/product ad campaigns.
+
+Keep the product itself completely unchanged — preserve its exact shape, color, branding, logo and every identifying detail. Only transform the presentation around it:
+- Place it against a dark, moody studio background
+- Add dramatic colored accent/rim lighting that complements the product's own colors
+- Add subtle atmospheric effects — soft smoke/fog, gentle glow — for depth
+- Add a soft reflective floor beneath the product
+- Professional, cinematic product-advertisement photography, centered composition, sharp focus on the product
+
+Do not add any text, letters, numbers, or watermarks to the image. Do not change the product itself — only its surroundings and lighting.`;
+      return await geminiEditImage(input.base64, input.mimeType, editPrompt);
+    } catch (err) {
+      console.error(
+        "Gemini image editing failed, falling back to background removal:",
+        err
+      );
+      // fall through to tier 2
+    }
+  }
+
+  // Tier 2 (reliable fallback): deterministic background removal +
+  // compositing. Not generative AI — a detection model cuts the actual
+  // uploaded product out and `sharp` places it on a clean gradient.
+  // Simpler look than tier 1, but never fails due to AI demand/overload.
   if (campaign.imageUrl && process.env.POOF_API_KEY) {
     try {
       const cutout = await removeBackground(campaign.imageUrl);
@@ -176,32 +204,7 @@ export async function generateBannerImage(
       return { base64: composited.toString("base64"), mimeType: "image/png" };
     } catch (err) {
       console.error(
-        "Background removal/compositing failed, falling back to AI editing:",
-        err
-      );
-      // fall through to tier 2
-    }
-  }
-
-  // Tier 2: if the user uploaded their own product photo, try turning
-  // THAT photo into a banner via Gemini's generative image-editing mode
-  // instead of generating an unrelated image from text alone.
-  if (campaign.imageUrl) {
-    try {
-      const input = await fetchAsBase64(campaign.imageUrl);
-      const editPrompt = `Transform this exact product photo into a clean, professional e-commerce marketing banner.
-
-Keep the product itself completely unchanged — do not alter its shape, color, design or any identifying details. Only improve the presentation:
-- Replace the background with a clean, solid or subtly gradient studio background
-- Apply professional studio lighting
-- Remove any distracting elements, hands, fingers, or clutter visible in the original photo
-- Make it look like a premium product-listing photo, centered composition
-
-Do not add any text, letters, numbers, logos or watermarks to the image.`;
-      return await geminiEditImage(input.base64, input.mimeType, editPrompt);
-    } catch (err) {
-      console.error(
-        "Image-to-image editing failed, falling back to text-to-image:",
+        "Background removal/compositing failed, falling back to text-to-image:",
         err
       );
       // fall through to tier 3
