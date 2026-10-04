@@ -1,6 +1,7 @@
 import { generateJSON as geminiGenerateJSON, generateImage as geminiGenerateImage, editImage as geminiEditImage, type GeneratedImage } from "./gemini";
 import { generateJSON as nvidiaGenerateJSON } from "./nvidia";
 import { generateImagePollinations } from "./pollinations";
+import { generateImageCloudflare } from "./cloudflare";
 import { removeBackground } from "./background-removal";
 import { compositeBanner } from "./composite-banner";
 import type { Campaign } from "@prisma/client";
@@ -222,10 +223,15 @@ Style: studio product shot, centered composition, plain solid-color or softly gr
 
 Strictly avoid: any human hands, people, body parts, lifestyle or candid settings, cluttered backgrounds, text, letters, numbers, logos or watermarks. The product must be the only subject, isolated against a simple background, like a premium product listing photo.`;
 
-  // AI_IMAGE_PROVIDER in .env: "gemini" (default) or "pollinations" —
-  // Pollinations needs no API key at all, useful when Gemini's image
-  // model is overloaded or rate-limited. It only does text-to-image,
-  // not editing the uploaded photo.
+  // AI_IMAGE_PROVIDER in .env: "gemini" (default), "pollinations", or
+  // "cloudflare" — Pollinations and Cloudflare need no Gemini quota at
+  // all, useful when Gemini's image model is overloaded. Both only do
+  // text-to-image, not editing the uploaded photo; Cloudflare's FLUX
+  // model gives noticeably better, watermark-free quality than
+  // Pollinations' anonymous tier.
+  if (process.env.AI_IMAGE_PROVIDER === "cloudflare") {
+    return generateImageCloudflare(prompt);
+  }
   if (process.env.AI_IMAGE_PROVIDER === "pollinations") {
     return generateImagePollinations(prompt);
   }
