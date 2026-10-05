@@ -1,7 +1,15 @@
 import { Queue } from "bullmq";
 import { redisConnection } from "./redis";
 
-export type CampaignJobData = { campaignId: string };
+export type CampaignJobData = {
+  campaignId: string;
+  // When true, the worker only regenerates the banner image (still
+  // re-runs the cheap product-analysis step, since the image prompt
+  // needs it, but skips the blog and social copy entirely) — used by
+  // the "Regenerate image" button so a flaky image call doesn't burn
+  // API quota re-writing text that was already fine.
+  imageOnly?: boolean;
+};
 
 export const CAMPAIGN_QUEUE_NAME = "campaign-generation";
 
