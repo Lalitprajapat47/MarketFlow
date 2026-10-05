@@ -38,7 +38,7 @@ function publish(campaignId: string, event: Record<string, unknown>) {
 }
 
 async function processJob(job: Job<CampaignJobData>) {
-  const { campaignId } = job.data;
+  const { campaignId, imageOnly } = job.data;
 
   const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
   if (!campaign) {
@@ -53,7 +53,31 @@ async function processJob(job: Job<CampaignJobData>) {
 
   try {
     // Step 1: Product analysis — everything downstream depends on this.
+    // Re-run even for image-only regeneration since the image prompt
+    // needs the selling points — one cheap text call, far cheaper than
+    // redoing the blog and social copy too.
     const analysis = await analyzeProduct(campaign);
+
+    if (imageOnly) {
+      publish(campaignId, { step: "generating", label: "Regenerating banner image…" });
+
+      const image = await generateBannerImage(campaign, analysis);
+      publish(campaignId, { step: "uploading", label: "Uploading banner image…" });
+      const generatedImageUrl = await uploadBase64Image(image.base64, image.mimeType);
+
+      await prisma.campaignContent.update({
+        where: { campaignId },
+        data: { generatedImageUrl },
+      });
+
+      await prisma.campaign.update({
+        where: { id: campaignId },
+        data: { status: "READY" },
+      });
+      publish(campaignId, { step: "done", label: "Image updated!" });
+      return;
+    }
+
     publish(campaignId, {
       step: "generating",
       label: "Writing blog, social copy & banner image…",
