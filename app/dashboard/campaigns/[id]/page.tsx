@@ -6,6 +6,7 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { DeleteCampaignButton } from "@/components/dashboard/DeleteCampaignButton";
 import { GenerateContentButton } from "@/components/dashboard/GenerateContentButton";
+import { RegenerateImageButton } from "@/components/dashboard/RegenerateImageButton";
 
 const statusStyles: Record<string, string> = {
   DRAFT: "bg-border text-muted",
@@ -126,11 +127,16 @@ export default async function CampaignDetailPage({
           <h2 className="text-sm font-semibold text-navy">
             Generated content
           </h2>
-          <GenerateContentButton
-            campaignId={campaign.id}
-            hasContent={!!content}
-            initialStatus={campaign.status}
-          />
+          <div className="flex items-center gap-2">
+            {content && (
+              <RegenerateImageButton campaignId={campaign.id} />
+            )}
+            <GenerateContentButton
+              campaignId={campaign.id}
+              hasContent={!!content}
+              initialStatus={campaign.status}
+            />
+          </div>
         </div>
 
         {!content ? (
