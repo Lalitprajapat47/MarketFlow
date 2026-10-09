@@ -2,6 +2,7 @@ import { generateJSON as geminiGenerateJSON, generateImage as geminiGenerateImag
 import { generateJSON as nvidiaGenerateJSON } from "./nvidia";
 import { generateImagePollinations } from "./pollinations";
 import { generateImageCloudflare } from "./cloudflare";
+import { editImageFal } from "./fal";
 import { removeBackground } from "./background-removal";
 import { compositeBanner } from "./composite-banner";
 import type { Campaign } from "@prisma/client";
@@ -161,20 +162,7 @@ async function fetchAsBase64(url: string): Promise<{ base64: string; mimeType: s
   return { base64, mimeType };
 }
 
-export async function generateBannerImage(
-  campaign: Campaign,
-  analysis: ProductAnalysis
-): Promise<GeneratedImage> {
-  // Tier 1 (best quality): generative image-editing on the user's own
-  // uploaded photo via Gemini. This is the only tier capable of dramatic,
-  // ad-quality results — colored rim lighting, atmosphere/smoke,
-  // reflections — while still preserving the actual product (logo,
-  // shape, color) from the uploaded photo. Can occasionally fail when
-  // Gemini's free tier is under heavy demand, which is what tier 2 is for.
-  if (campaign.imageUrl) {
-    try {
-      const input = await fetchAsBase64(campaign.imageUrl);
-      const editPrompt = `Transform this exact product photo into a premium, dramatic advertisement-quality marketing banner — the kind of image used in high-end tech/product ad campaigns.
+const DRAMATIC_EDIT_PROMPT = `Transform this exact product photo into a premium, dramatic advertisement-quality marketing banner — the kind of image used in high-end tech/product ad campaigns.
 
 Keep the product itself completely unchanged — preserve its exact shape, color, branding, logo and every identifying detail. Only transform the presentation around it:
 - Place it against a dark, moody studio background
@@ -184,7 +172,32 @@ Keep the product itself completely unchanged — preserve its exact shape, color
 - Professional, cinematic product-advertisement photography, centered composition, sharp focus on the product
 
 Do not add any text, letters, numbers, or watermarks to the image. Do not change the product itself — only its surroundings and lighting.`;
-      return await geminiEditImage(input.base64, input.mimeType, editPrompt);
+
+export async function generateBannerImage(
+  campaign: Campaign,
+  analysis: ProductAnalysis
+): Promise<GeneratedImage> {
+  // Tier 0 (best quality, paid — a few cents/image): fal.ai's hosted
+  // FLUX Kontext model editing the user's own uploaded photo. This is
+  // the tier that reliably achieves the dramatic, ad-quality look —
+  // unlike Gemini's free image-edit tier, whose practical free
+  // allowance is too small to depend on.
+  if (campaign.imageUrl && process.env.FAL_API_KEY) {
+    try {
+      return await editImageFal(campaign.imageUrl, DRAMATIC_EDIT_PROMPT);
+    } catch (err) {
+      console.error("fal.ai image editing failed, falling back to Gemini:", err);
+      // fall through to tier 1
+    }
+  }
+
+  // Tier 1 (same quality tier, free but quota-limited): the same kind
+  // of generative edit via Gemini. Works when the daily free allowance
+  // for the image model hasn't been used up yet.
+  if (campaign.imageUrl) {
+    try {
+      const input = await fetchAsBase64(campaign.imageUrl);
+      return await geminiEditImage(input.base64, input.mimeType, DRAMATIC_EDIT_PROMPT);
     } catch (err) {
       console.error(
         "Gemini image editing failed, falling back to background removal:",
@@ -197,7 +210,7 @@ Do not add any text, letters, numbers, or watermarks to the image. Do not change
   // Tier 2 (reliable fallback): deterministic background removal +
   // compositing. Not generative AI — a detection model cuts the actual
   // uploaded product out and `sharp` places it on a clean gradient.
-  // Simpler look than tier 1, but never fails due to AI demand/overload.
+  // Simpler look than tiers 0-1, but never fails due to AI demand/overload.
   if (campaign.imageUrl && process.env.POOF_API_KEY) {
     try {
       const cutout = await removeBackground(campaign.imageUrl);
@@ -212,7 +225,7 @@ Do not add any text, letters, numbers, or watermarks to the image. Do not change
     }
   }
 
-  // Tier 3 (last resort): no uploaded photo, or both tiers above
+  // Tier 3 (last resort): no uploaded photo, or all tiers above
   // failed — generate a fresh image from the text description instead.
   // This is the only tier where the output product may look different
   // from what was actually uploaded.
