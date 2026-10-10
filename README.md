@@ -123,10 +123,12 @@ Controlled by `AI_TEXT_PROVIDER`:
 
 | Tier | Method | Cost | Preserves your product? | Result |
 |---|---|---|---|---|
-| **0** | **fal.ai FLUX Kontext** — generative edit of your uploaded photo | Paid, a few cents/image | ✅ Yes | Dramatic, ad-quality (neon lighting, atmosphere, reflections) |
-| **1** | **Gemini image editing** — generative edit | Free, tiny daily quota | ✅ Yes | Same quality tier when quota is available |
+| **0** | **fal.ai FLUX Kontext** (optional) — generative edit of your uploaded photo | Paid, a few cents/image | ✅ Yes | Dramatic, ad-quality (neon lighting, atmosphere, reflections) |
+| **1** | **Gemini image editing** (`gemini-3.1-flash-image`) — generative edit | **Paid only** (~$0.067 per 1K image, no free tier) — billing must be enabled on the key's Google project | ✅ Yes | Dramatic, ad-quality — same class of result as tier 0 |
 | **2** | **Poof.bg + sharp** — background removal + compositing | Free (100/month) | ✅ Yes (deterministic) | Clean product on a dark branded gradient — simpler, never fails |
 | **3** | **Text-to-image** — Cloudflare FLUX / Pollinations / Gemini | Free | ❌ Generates a new image | Last resort when there's no uploaded photo |
+
+If `FAL_API_KEY` isn't set, tier 0 is skipped and Gemini becomes the first tier.
 
 Tiers 0 and 1 are *generative* — they can produce the dramatic look, but depend on external capacity. Tier 2 is *not* generative AI: a detection model cuts out the real product and `sharp` composites it deterministically, so it works every time. This is what keeps the demo reliable when an AI provider is down.
 
@@ -157,7 +159,7 @@ Everything below has a free tier except where noted. Create each account, then c
 | **PostgreSQL** | Database | Free | [Supabase](https://supabase.com) or [Neon](https://neon.tech) |
 | **Redis** | Job queue | Free | [Upstash](https://upstash.com) |
 | **Cloudinary** | Image storage | Free | [cloudinary.com](https://cloudinary.com) |
-| **Gemini** | Text + image AI | Free (limited) | [AI Studio](https://aistudio.google.com/apikey) |
+| **Gemini** | Text + image AI | Text: free tier · **Image editing: paid only** (no free tier) | [AI Studio](https://aistudio.google.com/apikey) |
 | **Poof.bg** | Background removal | Free (100/mo) | [poof.bg](https://dash.poof.bg/auth/sign-up) |
 | **fal.ai** | Premium image editing | **Paid (prepaid, pay-per-image — check [current pricing](https://fal.ai/pricing))** | [fal.ai](https://fal.ai) |
 | **LinkedIn** | Publishing | Free | [Developer portal](https://www.linkedin.com/developers/apps) |
@@ -331,7 +333,7 @@ A `render.yaml` Blueprint is included.
 | Campaign stuck on **QUEUED** / "Queuing job…" | The worker isn't running. Start `npm run worker` in a separate terminal. |
 | `404 … model is no longer available` | Google retired the model. Set `GEMINI_MODEL` in `.env` to a current name ([model list](https://ai.google.dev/gemini-api/docs/models)), restart the worker. |
 | `503 … high demand` | Temporary provider overload. Retry, or switch with `AI_TEXT_PROVIDER=nvidia`. |
-| `429 … exceeded your quota` on **image** editing | Gemini's free image allowance is very small. Add `FAL_API_KEY` (tier 0) or rely on the Poof.bg fallback. |
+| `429 … exceeded your quota` on **image** editing | `gemini-3.1-flash-image` has **no free tier**, so the API returns 429 until billing is enabled on the Google project that owns the key (a new key or new Google account won't help). Enable billing in AI Studio, or rely on the Poof.bg fallback. |
 | Banner shows a *different* product | Tiers 0–2 all failed and it fell back to text-to-image. Check the worker log for the failing tier. |
 | `'openssl' is not recognized` (Windows) | Use the `node -e "…randomBytes…"` command above. |
 | Changes to `.env` have no effect | Restart `npm run dev` **and** the workers. |
@@ -341,7 +343,7 @@ A `render.yaml` Blueprint is included.
 ## Known Limitations
 
 - **X (Twitter) publishing requires a paid API tier** (~$100/month) — X removed free posting access in 2023. The integration is implemented and works once the developer app is on a paid plan.
-- **Free-tier AI quotas are small and change often.** The tiered fallback exists precisely because of this; for guaranteed demo quality, use fal.ai (tier 0).
+- **Gemini's image-editing model has no free tier** (text generation does). Dramatic banners need billing enabled on Gemini (about $0.067 per 1K image) or a fal.ai balance. Free tiers change often — the tiered fallback exists precisely because of this.
 - Pollinations' anonymous tier adds a small watermark and rate-limits to roughly one request every 15 seconds.
 - The in-app Markdown preview shows the blog source rather than rendered HTML.
 - Some Nemotron (`AI_TEXT_PROVIDER=nvidia`) responses may contain literal `\n` sequences in the blog text instead of real line breaks, because open-weight models don't always escape JSON strings cleanly. Gemini's schema-enforced output doesn't have this issue.
