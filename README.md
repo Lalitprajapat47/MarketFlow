@@ -177,7 +177,7 @@ Everything below has a free tier except where noted. Create each account, then c
 cp .env.example .env
 ```
 
-Fill in the values — see the full reference below.
+Fill in the values — see the full reference below
 
 ### Create the database tables
 
