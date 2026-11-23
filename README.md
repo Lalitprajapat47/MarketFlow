@@ -171,7 +171,7 @@ Everything below has a free tier except where noted. Create each account, then c
 
 > **LinkedIn app:** request the *Share on LinkedIn* product, and add `http://localhost:3000/api/integrations/linkedin/callback` as an authorised redirect URL.
 
-### Configure your environment
+### Configure your environment.
 
 ```bash
 cp .env.example .env
