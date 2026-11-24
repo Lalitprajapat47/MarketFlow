@@ -169,15 +169,15 @@ Everything below has a free tier except where noted. Create each account, then c
 
 > **Cloudinary upload preset:** Settings → Upload → Upload presets → *Add upload preset* → set **Signing mode** to **Unsigned**.
 
-> **LinkedIn app:** request the *Share on LinkedIn* product, and add `http://localhost:3000/api/integrations/linkedin/callback` as an authorised redirect URL.
+> **LinkedIn app:** under *Products*, add both **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect**, then add `http://localhost:3000/api/integrations/linkedin/callback` as an authorised redirect URL.
 
-### Configure your environment.
+### Configure your environment
 
 ```bash
 cp .env.example .env
 ```
 
-Fill in the values — see the full reference below
+Fill in the values — see the full reference below.
 
 ### Create the database tables
 
@@ -206,7 +206,8 @@ npx prisma migrate dev --name init
 | `AI_IMAGE_PROVIDER` | ➖ | Text-to-image fallback: `gemini`, `pollinations`, `cloudflare` |
 | `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | ➖ | Needed only for the Cloudflare fallback |
 | `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | ➖ | LinkedIn publishing |
-| `X_CLIENT_ID` / `X_CLIENT_SECRET` | ➖ | X publishing (posting needs a paid X API tier) |
+| `LINKEDIN_API_VERSION` | ➖ | `YYYYMM` version sent in the `LinkedIn-Version` header (default `202610`). LinkedIn retires each version after about a year, so bump it if posting fails with 426 |
+| `X_CLIENT_ID` / `X_CLIENT_SECRET` | ➖ | X publishing (pay-per-use credits needed to post) |
 
 ✅ = required · ➖ = optional
 
@@ -333,6 +334,7 @@ A `render.yaml` Blueprint is included.
 | Campaign stuck on **QUEUED** / "Queuing job…" | The worker isn't running. Start `npm run worker` in a separate terminal. |
 | `404 … model is no longer available` | Google retired the model. Set `GEMINI_MODEL` in `.env` to a current name ([model list](https://ai.google.dev/gemini-api/docs/models)), restart the worker. |
 | `503 … high demand` | Temporary provider overload. Retry, or switch with `AI_TEXT_PROVIDER=nvidia`. |
+| `426 NONEXISTENT_VERSION` when posting to LinkedIn | The `LinkedIn-Version` header names a retired API version. Set `LINKEDIN_API_VERSION` in `.env` to a current `YYYYMM` ([active versions](https://learn.microsoft.com/en-us/linkedin/marketing/versioning)) and restart the publisher. |
 | `429 … exceeded your quota` on **image** editing | `gemini-3.1-flash-image` has **no free tier**, so the API returns 429 until billing is enabled on the Google project that owns the key (a new key or new Google account won't help). Enable billing in AI Studio, or rely on the Poof.bg fallback. |
 | Banner shows a *different* product | Tiers 0–2 all failed and it fell back to text-to-image. Check the worker log for the failing tier. |
 | `'openssl' is not recognized` (Windows) | Use the `node -e "…randomBytes…"` command above. |
@@ -342,7 +344,10 @@ A `render.yaml` Blueprint is included.
 
 ## Known Limitations
 
-- **X (Twitter) publishing requires a paid API tier** (~$100/month) — X removed free posting access in 2023. The integration is implemented and works once the developer app is on a paid plan.
+- **X (Twitter) has no free API tier.** Since February 2026 the X API is pay-per-use: about $0.015 per post, or $0.20 if the post contains a link, paid from credits in the developer console. Connecting an account is free; publishing needs credits.
+- **Publishing is text-only for now** — the generated banner is not yet attached to LinkedIn/X posts.
+- **X access tokens expire after about 2 hours** and automatic token refresh isn't implemented yet, so schedule X posts soon after connecting (or reconnect). LinkedIn tokens last about 60 days.
+- **Instagram publishing isn't implemented** (it needs a Meta developer app and an Instagram professional account); it is listed under future scope.
 - **Gemini's image-editing model has no free tier** (text generation does). Dramatic banners need billing enabled on Gemini (about $0.067 per 1K image) or a fal.ai balance. Free tiers change often — the tiered fallback exists precisely because of this.
 - Pollinations' anonymous tier adds a small watermark and rate-limits to roughly one request every 15 seconds.
 - The in-app Markdown preview shows the blog source rather than rendered HTML.
