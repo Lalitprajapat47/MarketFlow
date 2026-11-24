@@ -1,4 +1,5 @@
 import IORedis from "ioredis";
+import { logger } from "./logger";
 
 // Reuse a single Redis connection across hot reloads in development,
 // same pattern as lib/prisma.ts.
@@ -14,7 +15,23 @@ function createConnection() {
     );
   }
   // BullMQ requires this specific option on the connection it's given.
-  return new IORedis(url, { maxRetriesPerRequest: null });
+  const connection = new IORedis(url, { maxRetriesPerRequest: null });
+
+  // Without an 'error' listener ioredis prints a raw stack trace on every
+  // retry. Log one clear line instead, at most every 30 seconds.
+  let lastLoggedAt = 0;
+  connection.on("error", (err) => {
+    const now = Date.now();
+    if (now - lastLoggedAt > 30_000) {
+      lastLoggedAt = now;
+      logger.error(
+        "Redis connection error — check REDIS_URL and that the database still exists",
+        { error: err.message }
+      );
+    }
+  });
+
+  return connection;
 }
 
 export const redisConnection = globalForRedis.redis ?? createConnection();
