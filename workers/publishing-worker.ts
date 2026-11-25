@@ -11,71 +11,242 @@
 //   npm run publisher
 
 import "dotenv/config";
+
 import { Worker } from "bullmq";
 import IORedis from "ioredis";
 import { prisma } from "../lib/prisma";
-import { PUBLISHING_QUEUE_NAME, publishingQueue } from "../lib/queue";
+import {
+  PUBLISHING_QUEUE_NAME,
+  publishingQueue,
+} from "../lib/queue";
+
 import { publishToLinkedIn } from "../lib/publishing/linkedin";
 import { publishToX } from "../lib/publishing/x";
 import { publishToWordPress } from "../lib/publishing/wordpress";
 import { logger } from "../lib/logger";
 
 const redisUrl = process.env.REDIS_URL;
+
 if (!redisUrl) {
-  throw new Error("REDIS_URL is not set. Add it to .env before starting the worker.");
+  throw new Error("REDIS_URL is not set.");
 }
 
-const connection = new IORedis(redisUrl, { maxRetriesPerRequest: null });
+const connection = new IORedis(redisUrl, {
+  maxRetriesPerRequest: null,
+});
 
-async function publishDuePosts() {
-  const duePosts = await prisma.scheduledPost.findMany({
-    where: { status: "PENDING", scheduledAt: { lte: new Date() } },
-    include: {
-      campaign: {
-        include: {
-          content: true,
-          user: { include: { socialAccounts: true } },
-        },
+const MAX_ATTEMPTS = 3;
+
+const RETRY_DELAYS = [
+  60 * 1000,       // 1 minute
+  5 * 60 * 1000,   // 5 minutes
+];
+
+const STALE_PROCESSING_MS = 15 * 60 * 1000;
+
+async function recoverStuckPosts() {
+  const staleBefore = new Date(Date.now() - STALE_PROCESSING_MS);
+
+  const result = await prisma.scheduledPost.updateMany({
+    where: {
+      status: "PROCESSING",
+      processingStartedAt: {
+        lt: staleBefore,
       },
+    },
+    data: {
+      status: "PENDING",
+      processingStartedAt: null,
+      nextAttemptAt: new Date(),
+      lastError: "Worker interrupted while processing. Retrying.",
     },
   });
 
-  for (const post of duePosts) {
+  if (result.count > 0) {
+    logger.warn("Recovered stuck scheduled posts", {
+      count: result.count,
+    });
+  }
+}
+
+async function publishPost(postId: string) {
+  const now = new Date();
+
+  // Atomically claim the post so another worker cannot
+  // process the same PENDING post at the same time.
+  const claim = await prisma.scheduledPost.updateMany({
+    where: {
+      id: postId,
+      status: "PENDING",
+      scheduledAt: {
+        lte: now,
+      },
+      OR: [
+        { nextAttemptAt: null },
+        { nextAttemptAt: { lte: now } },
+      ],
+    },
+    data: {
+      status: "PROCESSING",
+      attempts: {
+        increment: 1,
+      },
+      processingStartedAt: now,
+      nextAttemptAt: null,
+      lastError: null,
+    },
+  });
+
+  if (claim.count !== 1) {
+    return;
+  }
+
+  try {
+    const post = await prisma.scheduledPost.findUnique({
+      where: { id: postId },
+      include: {
+        campaign: {
+          include: {
+            content: true,
+            user: {
+              include: {
+                socialAccounts: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!post) {
+      throw new Error("Scheduled post not found.");
+    }
+
     const account = post.campaign.user.socialAccounts.find(
-      (a: { platform: string }) => a.platform === post.platform
+      (item) => item.platform === post.platform
     );
 
     if (!account) {
-      logger.error("No connected account for scheduled post", { postId: post.id, platform: post.platform });
-      await prisma.scheduledPost.update({
-        where: { id: post.id },
-        data: { status: "FAILED" },
-      });
-      continue;
+      throw new Error(
+        `No connected ${post.platform} account found.`
+      );
     }
 
-    try {
-      if (post.platform === "LINKEDIN") {
-        await publishToLinkedIn(account, post.content);
-      } else if (post.platform === "X") {
-        await publishToX(account, post.content);
-      } else if (post.platform === "WORDPRESS") {
-        const title = post.campaign.content?.seoTitle || post.campaign.productName;
-        await publishToWordPress(account, title, post.content);
-      }
+    if (post.platform === "LINKEDIN") {
+      await publishToLinkedIn(account, post.content);
+    } else if (post.platform === "X") {
+      await publishToX(account, post.content);
+    } else if (post.platform === "WORDPRESS") {
+      const title =
+        post.campaign.content?.seoTitle ||
+        post.campaign.productName;
 
-      await prisma.scheduledPost.update({
-        where: { id: post.id },
-        data: { status: "PUBLISHED" },
-      });
-      logger.info("Scheduled post published", { postId: post.id, platform: post.platform });
-    } catch (err) {
-      logger.error("Scheduled post failed", { postId: post.id, error: String(err) });
-      await prisma.scheduledPost.update({
-        where: { id: post.id },
-        data: { status: "FAILED" },
-      });
+      await publishToWordPress(
+        account,
+        title,
+        post.content
+      );
+    } else {
+      throw new Error(
+        `Unsupported publishing platform: ${post.platform}`
+      );
     }
+
+    await prisma.scheduledPost.update({
+      where: { id: postId },
+      data: {
+        status: "PUBLISHED",
+        processingStartedAt: null,
+        nextAttemptAt: null,
+        lastError: null,
+      },
+    });
+
+    logger.info("Scheduled post published successfully", {
+      postId,
+      platform: post.platform,
+      attempt: post.attempts,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : String(error);
+
+    const currentPost = await prisma.scheduledPost.findUnique({
+      where: { id: postId },
+      select: {
+        attempts: true,
+      },
+    });
+
+    const attempts = currentPost?.attempts ?? MAX_ATTEMPTS;
+
+    const permanentlyFailed = attempts >= MAX_ATTEMPTS;
+
+    const retryDelay =
+      RETRY_DELAYS[attempts - 1] ?? RETRY_DELAYS[1];
+
+    const nextAttemptAt = permanentlyFailed
+      ? null
+      : new Date(Date.now() + retryDelay);
+
+    await prisma.scheduledPost.update({
+      where: { id: postId },
+      data: {
+        status: permanentlyFailed ? "FAILED" : "PENDING",
+        processingStartedAt: null,
+        nextAttemptAt,
+        lastError: message.slice(0, 1000),
+      },
+    });
+
+    logger.error("Scheduled post publishing failed", {
+      postId,
+      attempts,
+      maxAttempts: MAX_ATTEMPTS,
+      nextAttemptAt: nextAttemptAt?.toISOString() ?? null,
+      permanentlyFailed,
+      error: message,
+    });
+  }
+}
+
+async function publishDuePosts() {
+  await recoverStuckPosts();
+
+  const now = new Date();
+
+  const duePosts = await prisma.scheduledPost.findMany({
+    where: {
+      status: "PENDING",
+      scheduledAt: {
+        lte: now,
+      },
+      OR: [
+        { nextAttemptAt: null },
+        { nextAttemptAt: { lte: now } },
+      ],
+    },
+    select: {
+      id: true,
+    },
+    orderBy: {
+      scheduledAt: "asc",
+    },
+    take: 50,
+  });
+
+  if (duePosts.length === 0) {
+    return;
+  }
+
+  logger.info("Found due scheduled posts", {
+    count: duePosts.length,
+  });
+
+  for (const post of duePosts) {
+    await publishPost(post.id);
   }
 }
 
@@ -84,23 +255,56 @@ const worker = new Worker(
   async () => {
     await publishDuePosts();
   },
-  { connection }
+  {
+    connection,
+    concurrency: 1,
+  }
 );
 
-worker.on("failed", (job, err) => {
-  logger.error("Publishing scan job failed", { error: err.message });
+worker.on("completed", (job) => {
+  logger.info("Publishing scan completed", {
+    jobId: job.id,
+  });
+});
+
+worker.on("failed", (job, error) => {
+  logger.error("Publishing scan job failed", {
+    jobId: job?.id,
+    error: error.message,
+  });
 });
 
 async function main() {
-  // Ensure the repeatable "scan every minute" job exists. Using
-  // upsertJobScheduler with a fixed id keeps this idempotent —
-  // restarting the worker won't create duplicate schedulers.
   await publishingQueue.upsertJobScheduler(
     "scan-due-posts",
     { every: 60_000 },
     { name: "scan" }
   );
-  logger.info("Publishing worker scanning every 60s");
+
+  logger.info("Publishing worker started. Scanning every 60 seconds.");
 }
 
-main();
+main().catch((error) => {
+  logger.error("Publishing worker startup failed", {
+    error: String(error),
+  });
+
+  process.exitCode = 1;
+});
+
+async function shutdown() {
+  logger.info("Shutting down publishing worker.");
+
+  await worker.close();
+  await publishingQueue.close();
+  await connection.quit();
+  await prisma.$disconnect();
+}
+
+process.once("SIGINT", () => {
+  void shutdown();
+});
+
+process.once("SIGTERM", () => {
+  void shutdown();
+});
