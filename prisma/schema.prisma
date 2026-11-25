@@ -143,6 +143,7 @@ model ScheduledPost {
 
   // Worker locking
   processingStartedAt DateTime?
+  nextAttemptAt DateTime?
 
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
@@ -150,4 +151,5 @@ model ScheduledPost {
   @@index([campaignId])
   @@index([status, scheduledAt])
   @@map("scheduled_posts")
+
 }
