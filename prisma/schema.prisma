@@ -122,6 +122,7 @@ enum Platform {
 
 enum PostStatus {
   PENDING
+  PROCESSING
   PUBLISHED
   FAILED
 }
