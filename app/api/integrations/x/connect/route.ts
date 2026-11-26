@@ -31,7 +31,10 @@ export async function GET() {
   authUrl.searchParams.set("response_type", "code");
   authUrl.searchParams.set("client_id", clientId);
   authUrl.searchParams.set("redirect_uri", redirectUri);
-  authUrl.searchParams.set("scope", "tweet.read tweet.write users.read offline.access");
+  authUrl.searchParams.set(
+    "scope",
+    "tweet.read tweet.write users.read media.write offline.access"
+  );
   authUrl.searchParams.set("state", state);
   authUrl.searchParams.set("code_challenge", challenge);
   authUrl.searchParams.set("code_challenge_method", "S256");
