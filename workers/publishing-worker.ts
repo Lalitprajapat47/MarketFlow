@@ -144,7 +144,16 @@ async function publishPost(postId: string) {
         imageUrl
       );
     } else if (post.platform === "X") {
-      await publishToX(account, post.content);
+      const imageUrl =
+        post.campaign.content?.generatedImageUrl ||
+        post.campaign.imageUrl ||
+        null;
+
+      await publishToX(
+        account,
+        post.content,
+        imageUrl
+      );
     } else if (post.platform === "WORDPRESS") {
       const title =
         post.campaign.content?.seoTitle ||
