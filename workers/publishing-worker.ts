@@ -133,7 +133,16 @@ async function publishPost(postId: string) {
     }
 
     if (post.platform === "LINKEDIN") {
-      await publishToLinkedIn(account, post.content);
+      const imageUrl =
+        post.campaign.content?.generatedImageUrl ||
+        post.campaign.imageUrl ||
+        null;
+
+      await publishToLinkedIn(
+        account,
+        post.content,
+        imageUrl
+      );
     } else if (post.platform === "X") {
       await publishToX(account, post.content);
     } else if (post.platform === "WORDPRESS") {
