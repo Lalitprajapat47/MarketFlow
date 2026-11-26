@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   // what the Dockerfile copies into the final image, instead of
   // shipping the entire node_modules folder.
   output: "standalone",
+  allowedDevOrigins: ["register-statistic-bootie.ngrok-free.dev"],
   images: {
     remotePatterns: [
       {
