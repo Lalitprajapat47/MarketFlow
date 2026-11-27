@@ -117,6 +117,7 @@ model CampaignContent {
 enum Platform {
   LINKEDIN
   X
+  INSTAGRAM
   WORDPRESS
 }
 
