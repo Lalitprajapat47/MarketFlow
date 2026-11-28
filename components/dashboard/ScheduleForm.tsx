@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useMemo, useState } from "react";
@@ -10,6 +11,7 @@ type CampaignOption = {
     blogMarkdown: string | null;
     xPost: string | null;
     linkedinPost: string | null;
+    instagramCaption: string | null;
   } | null;
 };
 
@@ -17,13 +19,20 @@ const PLATFORM_LABELS: Record<string, string> = {
   LINKEDIN: "LinkedIn",
   X: "X",
   WORDPRESS: "WordPress",
+  INSTAGRAM: "Instagram",
 };
 
-function defaultContentFor(campaign: CampaignOption | undefined, platform: string) {
+function defaultContentFor(
+  campaign: CampaignOption | undefined,
+  platform: string
+) {
   if (!campaign?.content) return "";
+
   if (platform === "X") return campaign.content.xPost ?? "";
   if (platform === "LINKEDIN") return campaign.content.linkedinPost ?? "";
   if (platform === "WORDPRESS") return campaign.content.blogMarkdown ?? "";
+  if (platform === "INSTAGRAM") return campaign.content.instagramCaption ?? "";
+
   return "";
 }
 
@@ -49,12 +58,14 @@ export function ScheduleForm({
   function updateSelection(nextCampaignId: string, nextPlatform: string) {
     setCampaignId(nextCampaignId);
     setPlatform(nextPlatform);
+
     const campaign = campaigns.find((c) => c.id === nextCampaignId);
     setContent(defaultContentFor(campaign, nextPlatform));
   }
 
   async function handleSubmit(formData: FormData) {
     setError(null);
+
     try {
       await schedulePost(formData);
     } catch (err) {
@@ -92,6 +103,7 @@ export function ScheduleForm({
         <label className="mb-1 block text-sm font-medium text-foreground">
           Campaign
         </label>
+
         <select
           name="campaignId"
           value={campaignId}
@@ -110,6 +122,7 @@ export function ScheduleForm({
         <label className="mb-1 block text-sm font-medium text-foreground">
           Platform
         </label>
+
         <select
           name="platform"
           value={platform}
@@ -118,7 +131,7 @@ export function ScheduleForm({
         >
           {connectedPlatforms.map((p) => (
             <option key={p} value={p}>
-              {PLATFORM_LABELS[p]}
+              {PLATFORM_LABELS[p] ?? p}
             </option>
           ))}
         </select>
@@ -128,6 +141,7 @@ export function ScheduleForm({
         <label className="mb-1 block text-sm font-medium text-foreground">
           Content
         </label>
+
         <textarea
           name="content"
           required
@@ -136,8 +150,14 @@ export function ScheduleForm({
           onChange={(e) => setContent(e.target.value)}
           className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-navy focus:ring-1 focus:ring-navy"
         />
+
         <p className="mt-1 text-xs text-muted-light">
-          Pre-filled from the generated {platform === "WORDPRESS" ? "blog" : "social"}{" "}
+          Pre-filled from the generated{" "}
+          {platform === "WORDPRESS"
+            ? "blog"
+            : platform === "INSTAGRAM"
+              ? "Instagram caption"
+              : "social"}{" "}
           copy for {selectedCampaign?.productName} — feel free to edit it.
         </p>
       </div>
@@ -146,6 +166,7 @@ export function ScheduleForm({
         <label className="mb-1 block text-sm font-medium text-foreground">
           Publish at
         </label>
+
         <input
           name="scheduledAt"
           type="datetime-local"

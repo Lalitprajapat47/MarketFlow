@@ -13,7 +13,12 @@ export default async function NewScheduledPostPage() {
       where: { userId: session!.sub, content: { isNot: null } },
       include: {
         content: {
-          select: { blogMarkdown: true, xPost: true, linkedinPost: true },
+          select: {
+            blogMarkdown: true,
+            xPost: true,
+            linkedinPost: true,
+            instagramCaption: true,
+          },
         },
       },
       orderBy: { createdAt: "desc" },

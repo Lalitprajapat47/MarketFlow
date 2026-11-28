@@ -88,22 +88,16 @@ export async function connectWordPress(formData: FormData) {
   revalidatePath("/dashboard/integrations");
 }
 
-export async function connectInstagram(formData: FormData) {
+
+export async function connectInstagram(_formData: FormData) {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const instagramUserId = (
-    formData.get("instagramUserId") as string
-  )?.trim();
-
-  const accessToken = (
-    formData.get("accessToken") as string
-  )?.trim();
+  const instagramUserId = process.env.INSTAGRAM_USER_ID?.trim();
+  const accessToken = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
 
   if (!instagramUserId || !accessToken) {
-    throw new Error(
-      "Instagram User ID and Access Token are required."
-    );
+    throw new Error("Instagram credentials are missing from .env");
   }
 
   if (!/^\d+$/.test(instagramUserId)) {
@@ -114,57 +108,25 @@ export async function connectInstagram(formData: FormData) {
     `${META_BASE_URL}/${instagramUserId}`
   );
 
-  verifyUrl.searchParams.set(
-    "fields",
-    "id,username,account_type"
-  );
-
+  verifyUrl.searchParams.set("fields", "id,username");
   verifyUrl.searchParams.set("access_token", accessToken);
 
-  const verifyResponse = await fetch(verifyUrl, {
-    method: "GET",
+  const response = await fetch(verifyUrl, {
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
 
-  const verifyData = (await verifyResponse.json()) as {
-    id?: string;
-    username?: string;
-    account_type?: string;
-    error?: {
-      message?: string;
-    };
-  };
+  const data = await response.json();
 
-  if (!verifyResponse.ok || verifyData.error) {
+  if (!response.ok || data.error || data.id !== instagramUserId) {
     throw new Error(
-      `Instagram verification failed: ${
-        verifyData.error?.message || "Invalid access token or account ID."
+      `Instagram verification failed: ${data.error?.message || "Invalid account ID or access token."
       }`
     );
   }
 
-  if (verifyData.id !== instagramUserId) {
-    throw new Error(
-      "Instagram User ID verification failed."
-    );
-  }
-
-  if (!verifyData.username) {
-    throw new Error(
-      "Instagram username could not be retrieved."
-    );
-  }
-
-  const accountType = verifyData.account_type;
-
-  if (
-    accountType &&
-    !["BUSINESS", "MEDIA_CREATOR"].includes(accountType)
-  ) {
-    throw new Error(
-      "Instagram account must be a Professional Business or Creator account."
-    );
+  if (!data.username) {
+    throw new Error("Instagram username could not be retrieved.");
   }
 
   await prisma.socialAccount.upsert({
@@ -177,27 +139,28 @@ export async function connectInstagram(formData: FormData) {
     create: {
       userId: session.sub,
       platform: "INSTAGRAM",
-      accountLabel: `@${verifyData.username}`,
+      accountLabel: `@${data.username}`,
       accessToken,
       meta: {
         instagramUserId,
-        username: verifyData.username,
-        accountType: accountType || "UNKNOWN",
+        username: data.username,
+        tokenType: "USER_ACCESS_TOKEN",
       },
     },
     update: {
-      accountLabel: `@${verifyData.username}`,
+      accountLabel: `@${data.username}`,
       accessToken,
       meta: {
         instagramUserId,
-        username: verifyData.username,
-        accountType: accountType || "UNKNOWN",
+        username: data.username,
+        tokenType: "USER_ACCESS_TOKEN",
       },
     },
   });
 
   revalidatePath("/dashboard/integrations");
 }
+
 
 export async function disconnectAccount(platform: Platform) {
   const session = await getSession();
