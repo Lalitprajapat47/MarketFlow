@@ -1,9 +1,11 @@
+
 import {
   Briefcase,
   X as XIcon,
   Globe2,
   Camera,
 } from "lucide-react";
+
 import type { SocialAccount } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
@@ -29,6 +31,13 @@ const ERROR_MESSAGES: Record<string, string> = {
     "X sign-in didn't complete — please try again.",
   x_token:
     "X rejected the sign-in — please try again.",
+
+  instagram_not_configured:
+    "Instagram isn't configured. Check your Instagram credentials in .env.",
+  instagram_callback:
+    "Instagram connection failed. Check the server logs.",
+  instagram_state:
+    "Instagram sign-in didn't complete. Please try again.",
 };
 
 export default async function IntegrationsPage({
@@ -54,23 +63,19 @@ export default async function IntegrationsPage({
   });
 
   const linkedin = accounts.find(
-    (account: SocialAccount) =>
-      account.platform === "LINKEDIN"
+    (account: SocialAccount) => account.platform === "LINKEDIN"
   );
 
   const x = accounts.find(
-    (account: SocialAccount) =>
-      account.platform === "X"
+    (account: SocialAccount) => account.platform === "X"
   );
 
   const wordpress = accounts.find(
-    (account: SocialAccount) =>
-      account.platform === "WORDPRESS"
+    (account: SocialAccount) => account.platform === "WORDPRESS"
   );
 
   const instagram = accounts.find(
-    (account: SocialAccount) =>
-      account.platform === "INSTAGRAM"
+    (account: SocialAccount) => account.platform === "INSTAGRAM"
   );
 
   const connectedPlatformNames: Record<string, string> = {
@@ -104,6 +109,7 @@ export default async function IntegrationsPage({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
         {/* LinkedIn */}
         <div className="rounded-2xl border border-border bg-white p-5">
           <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-navy text-white">
@@ -246,52 +252,20 @@ export default async function IntegrationsPage({
               </form>
             </>
           ) : (
-            <form action={connectInstagram} className="space-y-3">
-              <div>
-                <label
-                  htmlFor="instagramUserId"
-                  className="mb-1 block text-xs font-medium text-muted"
+            <>
+              <p className="mb-4 text-sm text-muted">
+                Connect your Instagram Professional account.
+              </p>
+
+              <form action={connectInstagram}>
+                <button
+                  type="submit"
+                  className="w-full rounded-lg bg-gradient-to-r from-purple-600 via-pink-500 to-orange-400 py-2 text-sm font-medium text-white hover:opacity-90"
                 >
-                  Instagram User ID
-                </label>
-
-                <input
-                  id="instagramUserId"
-                  name="instagramUserId"
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="17841457177787245"
-                  required
-                  className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-navy"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="instagramAccessToken"
-                  className="mb-1 block text-xs font-medium text-muted"
-                >
-                  Access Token
-                </label>
-
-                <input
-                  id="instagramAccessToken"
-                  name="accessToken"
-                  type="password"
-                  placeholder="Paste access token"
-                  autoComplete="off"
-                  required
-                  className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-navy"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full rounded-lg bg-gradient-to-r from-purple-600 via-pink-500 to-orange-400 py-2 text-sm font-medium text-white hover:opacity-90"
-              >
-                Connect Instagram
-              </button>
-            </form>
+                  Connect Instagram
+                </button>
+              </form>
+            </>
           )}
 
           <p className="mt-3 text-xs text-muted-light">
