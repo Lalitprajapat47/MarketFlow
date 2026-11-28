@@ -1,20 +1,18 @@
 // Standalone worker that publishes scheduled posts when they come due.
 //
-// Rather than scheduling one BullMQ job per post (which gets messy to
-// cancel/reschedule), this uses a single repeatable "scan" job that
-// runs every minute and asks the database directly which posts are due
-// — the database is already the source of truth for schedule state
-// (see the ScheduledPost model), so BullMQ's job here is just the
-// clock, not the data store.
+// The database is the source of truth for schedule state.
+// BullMQ runs a repeatable scan every minute.
 //
 // Run alongside the campaign worker:
-//   npm run publisher
+// npm run publisher
 
 import "dotenv/config";
 
 import { Worker } from "bullmq";
 import IORedis from "ioredis";
+
 import { prisma } from "../lib/prisma";
+
 import {
   PUBLISHING_QUEUE_NAME,
   publishingQueue,
@@ -23,6 +21,8 @@ import {
 import { publishToLinkedIn } from "../lib/publishing/linkedin";
 import { publishToX } from "../lib/publishing/x";
 import { publishToWordPress } from "../lib/publishing/wordpress";
+import { publishToInstagram } from "../lib/publishing/instagram";
+
 import { logger } from "../lib/logger";
 
 const redisUrl = process.env.REDIS_URL;
@@ -38,14 +38,16 @@ const connection = new IORedis(redisUrl, {
 const MAX_ATTEMPTS = 3;
 
 const RETRY_DELAYS = [
-  60 * 1000,       // 1 minute
-  5 * 60 * 1000,   // 5 minutes
+  60 * 1000,
+  5 * 60 * 1000,
 ];
 
 const STALE_PROCESSING_MS = 15 * 60 * 1000;
 
 async function recoverStuckPosts() {
-  const staleBefore = new Date(Date.now() - STALE_PROCESSING_MS);
+  const staleBefore = new Date(
+    Date.now() - STALE_PROCESSING_MS
+  );
 
   const result = await prisma.scheduledPost.updateMany({
     where: {
@@ -58,7 +60,8 @@ async function recoverStuckPosts() {
       status: "PENDING",
       processingStartedAt: null,
       nextAttemptAt: new Date(),
-      lastError: "Worker interrupted while processing. Retrying.",
+      lastError:
+        "Worker interrupted while processing. Retrying.",
     },
   });
 
@@ -72,8 +75,8 @@ async function recoverStuckPosts() {
 async function publishPost(postId: string) {
   const now = new Date();
 
-  // Atomically claim the post so another worker cannot
-  // process the same PENDING post at the same time.
+  // Atomically claim the post so another worker
+  // cannot process the same PENDING post.
   const claim = await prisma.scheduledPost.updateMany({
     where: {
       id: postId,
@@ -103,7 +106,9 @@ async function publishPost(postId: string) {
 
   try {
     const post = await prisma.scheduledPost.findUnique({
-      where: { id: postId },
+      where: {
+        id: postId,
+      },
       include: {
         campaign: {
           include: {
@@ -122,9 +127,10 @@ async function publishPost(postId: string) {
       throw new Error("Scheduled post not found.");
     }
 
-    const account = post.campaign.user.socialAccounts.find(
-      (item) => item.platform === post.platform
-    );
+    const account =
+      post.campaign.user.socialAccounts.find(
+        (item) => item.platform === post.platform
+      );
 
     if (!account) {
       throw new Error(
@@ -132,29 +138,46 @@ async function publishPost(postId: string) {
       );
     }
 
-    if (post.platform === "LINKEDIN") {
-      const imageUrl =
-        post.campaign.content?.generatedImageUrl ||
-        post.campaign.imageUrl ||
-        null;
+    const imageUrl =
+      post.campaign.content?.generatedImageUrl ||
+      post.campaign.imageUrl ||
+      null;
 
+    // LinkedIn publishing
+    if (post.platform === "LINKEDIN") {
       await publishToLinkedIn(
         account,
         post.content,
         imageUrl
       );
-    } else if (post.platform === "X") {
-      const imageUrl =
-        post.campaign.content?.generatedImageUrl ||
-        post.campaign.imageUrl ||
-        null;
+    }
 
+    // X publishing
+    else if (post.platform === "X") {
       await publishToX(
         account,
         post.content,
         imageUrl
       );
-    } else if (post.platform === "WORDPRESS") {
+    }
+
+    // Instagram publishing
+    else if (post.platform === "INSTAGRAM") {
+      if (!imageUrl) {
+        throw new Error(
+          "Instagram publishing requires a campaign image."
+        );
+      }
+
+      await publishToInstagram(
+        account,
+        post.content,
+        imageUrl
+      );
+    }
+
+    // WordPress publishing
+    else if (post.platform === "WORDPRESS") {
       const title =
         post.campaign.content?.seoTitle ||
         post.campaign.productName;
@@ -164,14 +187,20 @@ async function publishPost(postId: string) {
         title,
         post.content
       );
-    } else {
+    }
+
+    // Unsupported platform
+    else {
       throw new Error(
         `Unsupported publishing platform: ${post.platform}`
       );
     }
 
+    // Mark post as published
     await prisma.scheduledPost.update({
-      where: { id: postId },
+      where: {
+        id: postId,
+      },
       data: {
         status: "PUBLISHED",
         processingStartedAt: null,
@@ -180,53 +209,70 @@ async function publishPost(postId: string) {
       },
     });
 
-    logger.info("Scheduled post published successfully", {
-      postId,
-      platform: post.platform,
-      attempt: post.attempts,
-    });
+    logger.info(
+      "Scheduled post published successfully",
+      {
+        postId,
+        platform: post.platform,
+        attempt: post.attempts,
+      }
+    );
   } catch (error) {
     const message =
       error instanceof Error
         ? error.message
         : String(error);
 
-    const currentPost = await prisma.scheduledPost.findUnique({
-      where: { id: postId },
-      select: {
-        attempts: true,
-      },
-    });
+    const currentPost =
+      await prisma.scheduledPost.findUnique({
+        where: {
+          id: postId,
+        },
+        select: {
+          attempts: true,
+        },
+      });
 
-    const attempts = currentPost?.attempts ?? MAX_ATTEMPTS;
+    const attempts =
+      currentPost?.attempts ?? MAX_ATTEMPTS;
 
-    const permanentlyFailed = attempts >= MAX_ATTEMPTS;
+    const permanentlyFailed =
+      attempts >= MAX_ATTEMPTS;
 
     const retryDelay =
-      RETRY_DELAYS[attempts - 1] ?? RETRY_DELAYS[1];
+      RETRY_DELAYS[attempts - 1] ??
+      RETRY_DELAYS[1];
 
     const nextAttemptAt = permanentlyFailed
       ? null
       : new Date(Date.now() + retryDelay);
 
     await prisma.scheduledPost.update({
-      where: { id: postId },
+      where: {
+        id: postId,
+      },
       data: {
-        status: permanentlyFailed ? "FAILED" : "PENDING",
+        status: permanentlyFailed
+          ? "FAILED"
+          : "PENDING",
         processingStartedAt: null,
         nextAttemptAt,
         lastError: message.slice(0, 1000),
       },
     });
 
-    logger.error("Scheduled post publishing failed", {
-      postId,
-      attempts,
-      maxAttempts: MAX_ATTEMPTS,
-      nextAttemptAt: nextAttemptAt?.toISOString() ?? null,
-      permanentlyFailed,
-      error: message,
-    });
+    logger.error(
+      "Scheduled post publishing failed",
+      {
+        postId,
+        attempts,
+        maxAttempts: MAX_ATTEMPTS,
+        nextAttemptAt:
+          nextAttemptAt?.toISOString() ?? null,
+        permanentlyFailed,
+        error: message,
+      }
+    );
   }
 }
 
@@ -235,25 +281,26 @@ async function publishDuePosts() {
 
   const now = new Date();
 
-  const duePosts = await prisma.scheduledPost.findMany({
-    where: {
-      status: "PENDING",
-      scheduledAt: {
-        lte: now,
+  const duePosts =
+    await prisma.scheduledPost.findMany({
+      where: {
+        status: "PENDING",
+        scheduledAt: {
+          lte: now,
+        },
+        OR: [
+          { nextAttemptAt: null },
+          { nextAttemptAt: { lte: now } },
+        ],
       },
-      OR: [
-        { nextAttemptAt: null },
-        { nextAttemptAt: { lte: now } },
-      ],
-    },
-    select: {
-      id: true,
-    },
-    orderBy: {
-      scheduledAt: "asc",
-    },
-    take: 50,
-  });
+      select: {
+        id: true,
+      },
+      orderBy: {
+        scheduledAt: "asc",
+      },
+      take: 50,
+    });
 
   if (duePosts.length === 0) {
     return;
@@ -295,11 +342,17 @@ worker.on("failed", (job, error) => {
 async function main() {
   await publishingQueue.upsertJobScheduler(
     "scan-due-posts",
-    { every: 60_000 },
-    { name: "scan" }
+    {
+      every: 60_000,
+    },
+    {
+      name: "scan",
+    }
   );
 
-  logger.info("Publishing worker started. Scanning every 60 seconds.");
+  logger.info(
+    "Publishing worker started. Scanning every 60 seconds."
+  );
 }
 
 main().catch((error) => {
