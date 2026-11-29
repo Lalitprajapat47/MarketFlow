@@ -1,12 +1,23 @@
+
 import Link from "next/link";
-import { CalendarClock } from "lucide-react";
+import {
+  CalendarClock,
+  AlertCircle,
+  CheckCircle2,
+  Clock3,
+  LoaderCircle,
+  RefreshCw,
+  FileText,
+} from "lucide-react";
 import type { ScheduledPost, Campaign } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
+import { RetryScheduledPostButton } from "@/components/dashboard/RetryScheduledPostButton";
 import { CancelScheduledPostButton } from "@/components/dashboard/CancelScheduledPostButton";
 
 const statusStyles: Record<string, string> = {
-  PENDING: "bg-coral-soft text-coral",
+  PENDING: "bg-amber-50 text-amber-700",
+  PROCESSING: "bg-blue-50 text-blue-700",
   PUBLISHED: "bg-teal-soft text-teal",
   FAILED: "bg-coral-soft text-coral",
 };
@@ -15,47 +26,214 @@ const platformLabels: Record<string, string> = {
   LINKEDIN: "LinkedIn",
   X: "X",
   WORDPRESS: "WordPress",
+  INSTAGRAM: "Instagram",
 };
 
-export default async function SchedulerPage() {
+const filters = [
+  { label: "All Posts", value: "ALL" },
+  { label: "Pending", value: "PENDING" },
+  { label: "Processing", value: "PROCESSING" },
+  { label: "Published", value: "PUBLISHED" },
+  { label: "Failed", value: "FAILED" },
+] as const;
+
+type StatusFilter = (typeof filters)[number]["value"];
+
+type PostWithCampaign = ScheduledPost & {
+  campaign: Campaign;
+};
+
+export default async function SchedulerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   const session = await getSession();
 
-  const posts = await prisma.scheduledPost.findMany({
-    where: { campaign: { userId: session!.sub } },
-    include: { campaign: true },
-    orderBy: { scheduledAt: "asc" },
-  });
+  if (!session) return null;
+
+  const params = await searchParams;
+
+  const selectedStatus: StatusFilter = filters.some(
+    (filter) => filter.value === params.status
+  )
+    ? (params.status as StatusFilter)
+    : "ALL";
+
+  const baseWhere = {
+    campaign: {
+      userId: session.sub,
+    },
+  };
+
+  const where = {
+    ...baseWhere,
+    ...(selectedStatus !== "ALL"
+      ? { status: selectedStatus }
+      : {}),
+  };
+
+  const [
+    posts,
+    totalCount,
+    pendingCount,
+    processingCount,
+    publishedCount,
+    failedCount,
+  ] = await Promise.all([
+    prisma.scheduledPost.findMany({
+      where,
+      include: { campaign: true },
+      orderBy: { scheduledAt: "desc" },
+    }),
+    prisma.scheduledPost.count({ where: baseWhere }),
+    prisma.scheduledPost.count({
+      where: { ...baseWhere, status: "PENDING" },
+    }),
+    prisma.scheduledPost.count({
+      where: { ...baseWhere, status: "PROCESSING" },
+    }),
+    prisma.scheduledPost.count({
+      where: { ...baseWhere, status: "PUBLISHED" },
+    }),
+    prisma.scheduledPost.count({
+      where: { ...baseWhere, status: "FAILED" },
+    }),
+  ]);
+
+  const counts: Record<string, number> = {
+    ALL: totalCount,
+    PENDING: pendingCount,
+    PROCESSING: processingCount,
+    PUBLISHED: publishedCount,
+    FAILED: failedCount,
+  };
+
+  const summaryCards = [
+    {
+      label: "Total Posts",
+      count: totalCount,
+      color: "text-navy",
+      icon: FileText,
+    },
+    {
+      label: "Pending",
+      count: pendingCount,
+      color: "text-amber-600",
+      icon: Clock3,
+    },
+    {
+      label: "Published",
+      count: publishedCount,
+      color: "text-teal",
+      icon: CheckCircle2,
+    },
+    {
+      label: "Failed",
+      count: failedCount,
+      color: "text-coral",
+      icon: AlertCircle,
+    },
+  ];
 
   return (
     <div>
-      <div className="mb-8 flex items-center justify-between">
+      {/* Header */}
+      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-serif text-2xl font-bold text-navy">
-            Scheduler
+            Publishing History
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Queue generated content to publish automatically at a chosen
-            time.
+            Monitor scheduled posts and publishing activity across all your connected platforms.
           </p>
         </div>
+
         <Link
           href="/dashboard/scheduler/new"
-          className="rounded-lg bg-coral px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+          className="rounded-lg bg-coral px-4 py-2.5 text-center text-sm font-semibold text-white hover:opacity-90"
         >
           + Schedule a post
         </Link>
       </div>
 
+      {/* Summary */}
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {summaryCards.map((card) => {
+          const Icon = card.icon;
+
+          return (
+            <div
+              key={card.label}
+              className="rounded-xl border border-border bg-white p-4"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-muted">{card.label}</p>
+                <Icon size={18} className={card.color} />
+              </div>
+
+              <p className={`mt-2 text-2xl font-bold ${card.color}`}>
+                {card.count}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Processing indicator */}
+      {processingCount > 0 && (
+        <div className="mb-6 flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
+          <LoaderCircle size={20} className="animate-spin text-blue-600" />
+          <div>
+            <p className="text-sm font-semibold text-blue-800">
+              {processingCount} post(s) currently publishing
+            </p>
+            <p className="text-xs text-blue-700">
+              Your publishing worker is processing these posts.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="mb-5 flex flex-wrap gap-2">
+        {filters.map((filter) => {
+          const active = selectedStatus === filter.value;
+
+          return (
+            <Link
+              key={filter.value}
+              href={
+                filter.value === "ALL"
+                  ? "/dashboard/scheduler"
+                  : `/dashboard/scheduler?status=${filter.value}`
+              }
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${active
+                  ? "bg-navy text-white"
+                  : "border border-border bg-white text-muted hover:border-navy hover:text-navy"
+                }`}
+            >
+              {filter.label} ({counts[filter.value]})
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Post History */}
       {posts.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-white py-16 text-center">
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-teal-soft text-teal">
             <CalendarClock size={22} />
           </div>
-          <p className="mb-1 font-medium text-navy">Nothing scheduled yet</p>
-          <p className="mb-4 max-w-sm text-sm text-muted">
-            Generate content for a campaign, then schedule it to publish to
-            LinkedIn, X or WordPress at a specific time.
+
+          <p className="mb-1 font-medium text-navy">
+            No posts found
           </p>
+
+          <p className="mb-4 max-w-sm text-sm text-muted">
+            There are no posts in this category yet. Schedule a post to get started.
+          </p>
+
           <Link
             href="/dashboard/scheduler/new"
             className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark"
@@ -64,52 +242,124 @@ export default async function SchedulerPage() {
           </Link>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-background text-xs uppercase tracking-wide text-muted">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Campaign</th>
-                <th className="px-5 py-3 font-semibold">Platform</th>
-                <th className="px-5 py-3 font-semibold">Scheduled for</th>
-                <th className="px-5 py-3 font-semibold">Status</th>
-                <th className="px-5 py-3"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {posts.map((post: ScheduledPost & { campaign: Campaign }) => (
-                <tr key={post.id}>
-                  <td className="px-5 py-3 font-medium text-navy">
-                    {post.campaign.productName}
-                  </td>
-                  <td className="px-5 py-3 text-foreground">
-                    {platformLabels[post.platform]}
-                  </td>
-                  <td className="px-5 py-3 text-muted">
-                    {post.scheduledAt.toLocaleString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
-                  </td>
-                  <td className="px-5 py-3">
+        <div className="space-y-4">
+          {posts.map((post: PostWithCampaign) => (
+            <div
+              key={post.id}
+              className="rounded-2xl border border-border bg-white p-5"
+            >
+              <div className="flex flex-col justify-between gap-4 sm:flex-row">
+                <div className="min-w-0 flex-1">
+                  {/* Campaign and status */}
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <h3 className="font-semibold text-navy">
+                      {post.campaign.productName}
+                    </h3>
+
                     <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        statusStyles[post.status]
-                      }`}
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[post.status] ||
+                        "bg-gray-100 text-gray-600"
+                        }`}
                     >
                       {post.status}
                     </span>
-                  </td>
-                  <td className="px-5 py-3 text-right">
+                  </div>
+
+                  {/* Platform and date */}
+                  <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1">
+                      <CalendarClock size={14} />
+                      {platformLabels[post.platform] || post.platform}
+                    </span>
+
+                    <span className="inline-flex items-center gap-1">
+                      <Clock3 size={14} />
+                      {post.scheduledAt.toLocaleString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+
+                  {/* Post content */}
+                  <div className="rounded-lg bg-background p-3">
+                    <p className="whitespace-pre-wrap break-words text-sm text-muted">
+                      {post.content.length > 300
+                        ? `${post.content.slice(0, 300)}...`
+                        : post.content}
+                    </p>
+                  </div>
+
+                  {/* Published */}
+                  {post.status === "PUBLISHED" && (
+                    <p className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-teal">
+                      <CheckCircle2 size={14} />
+                      Successfully published
+                    </p>
+                  )}
+
+                  {/* Processing */}
+                  {post.status === "PROCESSING" && (
+                    <p className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-blue-600">
+                      <LoaderCircle size={14} className="animate-spin" />
+                      Publishing in progress
+                    </p>
+                  )}
+
+                  {/* Pending */}
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     {post.status === "PENDING" && (
                       <CancelScheduledPostButton postId={post.id} />
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+                    {post.status === "FAILED" && (
+                      <RetryScheduledPostButton postId={post.id} />
+                    )}
+                  </div>
+
+                  {/* Failed */}
+                  {post.status === "FAILED" && (
+                    <div className="mt-3 rounded-lg bg-coral-soft p-3">
+                      <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-coral">
+                        <AlertCircle size={14} />
+                        Publishing failed
+                      </p>
+
+                      <p className="break-words text-xs text-coral">
+                        {post.lastError || "No error details available."}
+                      </p>
+
+                      <p className="mt-2 text-xs text-coral">
+                        Maximum retry attempts reached or publishing stopped.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Attempts */}
+                  <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted-light">
+                    <span className="inline-flex items-center gap-1">
+                      <RefreshCw size={12} />
+                      Publishing attempts: {post.attempts}
+                    </span>
+
+                    <span>
+                      Created: {post.createdAt.toLocaleDateString("en-IN")}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Cancel pending */}
+                {post.status === "PENDING" && (
+                  <div className="shrink-0">
+                    <CancelScheduledPostButton postId={post.id} />
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
