@@ -82,25 +82,82 @@ const blogSchema = {
   required: ["seoTitle", "metaDescription", "blogMarkdown"],
 };
 
+
 export async function generateBlog(
   campaign: Campaign,
   analysis: ProductAnalysis
 ): Promise<BlogContent> {
-  const prompt = `Write an SEO-optimized blog post promoting this product, in Markdown.
+  const prompt = `
+You are an experienced SEO content writer and conversion-focused marketing strategist.
 
-Product: ${campaign.productName}
+Create a high-quality, original WordPress blog post for the product below.
+
+PRODUCT DETAILS:
+Name: ${campaign.productName}
 Description: ${campaign.description}
+Price: ${campaign.price ?? "Not provided"}
 Target audience: ${analysis.targetAudience}
-Selling points: ${analysis.sellingPoints.join("; ")}
-Tone: ${analysis.toneGuidance}
+Key selling points: ${analysis.sellingPoints.join("; ")}
+Brand tone: ${analysis.toneGuidance}
 
-Return a JSON object with exactly these fields:
-- seoTitle: an SEO-friendly title (under 60 characters)
-- metaDescription: a meta description (under 155 characters)
-- blogMarkdown: a 300-500 word blog post in Markdown with a heading and short paragraphs, weaving in the selling points naturally. Do not invent statistics or claims that weren't given above.`;
+CONTENT REQUIREMENTS:
+- Write naturally for the target audience.
+- Make the content informative, persuasive, and useful.
+- Avoid generic AI-sounding phrases and repetitive claims.
+- Do not invent product specifications, customer reviews, discounts, guarantees, statistics, or certifications.
+- Mention the price only when provided.
+- Use the same language as the product description unless explicitly instructed otherwise.
+- Focus on benefits supported by the product details.
+- Include a natural call to action without inventing a purchase URL.
 
-  return generateStructured<BlogContent>(prompt, blogSchema);
+SEO REQUIREMENTS:
+- Create a compelling SEO title under 60 characters.
+- Create a meta description under 155 characters.
+- Include the product name naturally in the title and introduction.
+- Use relevant search terms naturally without keyword stuffing.
+- Structure the article with Markdown headings (## and ###).
+- Use short paragraphs and occasional bullet points.
+- Write approximately 400-600 words.
+
+ARTICLE STRUCTURE:
+1. Engaging introduction
+2. Product overview
+3. Key features and benefits
+4. Who this product is suitable for
+5. Reasons to consider the product
+6. Natural conclusion and call to action
+
+OUTPUT:
+Return a valid JSON object containing exactly:
+{
+  "seoTitle": "SEO title",
+  "metaDescription": "SEO meta description",
+  "blogMarkdown": "Complete Markdown blog post"
 }
+
+Return only JSON.
+`;
+
+  const result = await generateStructured<BlogContent>(
+    prompt,
+    blogSchema
+  );
+
+  if (
+    !result.seoTitle?.trim() ||
+    !result.metaDescription?.trim() ||
+    !result.blogMarkdown?.trim()
+  ) {
+    throw new Error("AI returned incomplete blog content.");
+  }
+
+  return {
+    seoTitle: result.seoTitle.trim().slice(0, 59),
+    metaDescription: result.metaDescription.trim().slice(0, 154),
+    blogMarkdown: result.blogMarkdown.trim(),
+  };
+}
+
 
 // ------------------------------------------------------------
 // Step 3: Social post generation
@@ -124,25 +181,135 @@ const socialSchema = {
   required: ["xPost", "linkedinPost", "instagramCaption", "hashtags"],
 };
 
+
 export async function generateSocial(
   campaign: Campaign,
   analysis: ProductAnalysis
 ): Promise<SocialContent> {
-  const prompt = `Write platform-specific social media copy for this product.
+  const prompt = `
+You are a professional social media marketing strategist.
 
-Product: ${campaign.productName}
+Create original, platform-specific social media content for the following product.
+
+PRODUCT DETAILS:
+Product name: ${campaign.productName}
+Description: ${campaign.description}
+Price: ${campaign.price ?? "Not provided"}
 Target audience: ${analysis.targetAudience}
 Selling points: ${analysis.sellingPoints.join("; ")}
-Tone: ${analysis.toneGuidance}
+Brand tone: ${analysis.toneGuidance}
 
-Return a JSON object with exactly these fields:
-- xPost: under 280 characters, punchy, no more than 2 hashtags inline
-- linkedinPost: 3-5 sentences, slightly more professional framing
-- instagramCaption: short, engaging, can use emojis sparingly
-- hashtags: an array of 5 to 8 relevant hashtags, without the # symbol`;
+GLOBAL RULES:
+- Each platform must have a different writing style.
+- Maintain consistent product facts across all platforms.
+- Avoid repetitive, robotic, or generic marketing language.
+- Do not invent discounts, offers, reviews, certifications, or product claims.
+- Do not invent links, phone numbers, or brand handles.
+- Use the language of the product description.
+- Mention the price only if provided.
+- Include a relevant call to action.
+- Return only valid JSON.
 
-  return generateStructured<SocialContent>(prompt, socialSchema);
+PLATFORM 1: X (TWITTER)
+- Maximum 280 characters including hashtags.
+- Use a strong opening hook.
+- Focus on one compelling benefit.
+- Keep the writing short, clear, and engaging.
+- Use at most 2 relevant hashtags.
+- Avoid unnecessary emojis.
+
+PLATFORM 2: LINKEDIN
+- Write approximately 100-160 words.
+- Use a professional but conversational tone.
+- Start with an attention-grabbing opening.
+- Explain the product's practical value.
+- Include short paragraphs for readability.
+- Highlight relevant benefits without exaggeration.
+- Finish with a natural call to action.
+- Use no more than 3 relevant hashtags.
+
+PLATFORM 3: INSTAGRAM
+- Write an engaging caption of approximately 60-120 words.
+- Begin with an interesting hook.
+- Explain the product's most attractive benefits.
+- Use natural, friendly language.
+- Use emojis sparingly when appropriate.
+- End with a call to action.
+- Include 5-8 relevant hashtags at the end of the caption.
+- Keep the caption below 2200 characters.
+
+HASHTAGS:
+- Generate 5-8 relevant Instagram hashtags.
+- Return hashtags separately without the # symbol.
+- Avoid irrelevant or misleading trending hashtags.
+- Prefer product, audience, and niche-specific tags.
+
+OUTPUT FORMAT:
+{
+  "xPost": "Complete X post",
+  "linkedinPost": "Complete LinkedIn post",
+  "instagramCaption": "Instagram caption without hashtags",
+  "hashtags": ["hashtag1", "hashtag2"]
 }
+
+IMPORTANT:
+The instagramCaption field must not include hashtags.
+Hashtags will be appended automatically by the application.
+
+Return only JSON.
+`;
+
+  const result = await generateStructured<SocialContent>(
+    prompt,
+    socialSchema
+  );
+
+  if (
+    !result.xPost?.trim() ||
+    !result.linkedinPost?.trim() ||
+    !result.instagramCaption?.trim()
+  ) {
+    throw new Error("AI returned incomplete social content.");
+  }
+
+  const hashtags = Array.isArray(result.hashtags)
+    ? Array.from(
+      new Set(
+        result.hashtags
+          .filter((tag): tag is string => typeof tag === "string")
+          .map((tag) =>
+            tag.trim().replace(/^#+/, "").replace(/\s+/g, "")
+          )
+          .filter(Boolean)
+      )
+    ).slice(0, 8)
+    : [];
+
+  const hashtagText = hashtags.map((tag) => `#${tag}`).join(" ");
+
+  const instagramBase = result.instagramCaption
+    .trim()
+    .replace(/(?:\s|^)#[\p{L}\p{N}_]+/gu, "")
+    .trim();
+
+  const availableCaptionLength =
+    2200 - hashtagText.length - (hashtagText ? 2 : 0);
+
+  const instagramCaption = [
+    instagramBase.slice(0, availableCaptionLength).trim(),
+    hashtagText,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return {
+    xPost: result.xPost.trim().slice(0, 280),
+    linkedinPost: result.linkedinPost.trim(),
+    instagramCaption,
+    hashtags,
+  };
+}
+
 
 // ------------------------------------------------------------
 // Step 4: Marketing banner image
