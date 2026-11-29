@@ -52,3 +52,35 @@ export async function cancelScheduledPost(postId: string) {
   await prisma.scheduledPost.delete({ where: { id: postId } });
   revalidatePath("/dashboard/scheduler");
 }
+
+export async function retryScheduledPost(postId: string) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const post = await prisma.scheduledPost.findUnique({
+    where: { id: postId },
+    include: { campaign: true },
+  });
+
+  if (!post || post.campaign.userId !== session.sub) {
+    throw new Error("Scheduled post not found.");
+  }
+
+  if (post.status !== "FAILED") {
+    throw new Error("Only failed posts can be retried.");
+  }
+
+  await prisma.scheduledPost.update({
+    where: { id: postId },
+    data: {
+      status: "PENDING",
+      attempts: 0,
+      lastError: null,
+      processingStartedAt: null,
+      nextAttemptAt: new Date(),
+      scheduledAt: new Date(),
+    },
+  });
+
+  revalidatePath("/dashboard/scheduler");
+}
