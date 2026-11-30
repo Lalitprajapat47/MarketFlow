@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -8,12 +9,14 @@ import {
   CalendarClock,
   Plug,
   Settings,
+  BarChart3,
 } from "lucide-react";
 
 const links = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/dashboard/campaigns", label: "Campaigns", icon: Megaphone },
   { href: "/dashboard/scheduler", label: "Scheduler", icon: CalendarClock },
+  { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
@@ -28,12 +31,14 @@ export function Sidebar() {
           MarketFlow AI
         </span>
       </Link>
+
       <nav className="flex flex-1 flex-col gap-1">
         {links.map((link) => {
           const active =
             link.href === "/dashboard"
               ? pathname === "/dashboard"
               : pathname.startsWith(link.href);
+
           return (
             <Link
               key={link.href}
@@ -50,6 +55,7 @@ export function Sidebar() {
           );
         })}
       </nav>
+
       <p className="px-2 text-xs text-white/30">
         MarketFlow AI · B.Tech Major Project
       </p>
