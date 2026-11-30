@@ -46,20 +46,50 @@ const analysisSchema = {
 export async function analyzeProduct(
   campaign: Campaign
 ): Promise<ProductAnalysis> {
-  const prompt = `You are a marketing strategist. Analyze this product and return a JSON object.
+  const prompt = `
+You are a product marketing analyst.
 
-Product name: ${campaign.productName}
-Description: ${campaign.description}
-Price: ${campaign.price ?? "Not specified"}
-Stated audience: ${campaign.audience || "Not specified — infer a sensible one"}
-Desired tone: ${campaign.tone}
+Analyze the product using ONLY the information explicitly supplied below.
 
-Return a JSON object with exactly these fields:
-- targetAudience: a specific, one-sentence description of who this is for
-- sellingPoints: an array of 3 to 5 short, concrete selling points (not generic fluff)
-- toneGuidance: one sentence describing how the copy should sound, consistent with the desired tone above`;
+PRODUCT NAME: ${campaign.productName}
+PRODUCT DESCRIPTION: ${campaign.description}
+PRICE: ${campaign.price ?? "Not specified"}
+TARGET AUDIENCE: ${campaign.audience || "Not specified"}
+TONE: ${campaign.tone}
 
-  return generateStructured<ProductAnalysis>(prompt, analysisSchema);
+STRICT FACT RULES:
+- Never use your general knowledge to add product features.
+- Never assume specifications, technologies, materials, certifications or performance.
+- Do not invent features based on the product category.
+- Every selling point must be directly supported by the product description.
+- If information is limited, return fewer selling points rather than inventing details.
+- Audience and tone may be inferred, but product facts may not.
+
+Return exactly:
+{
+  "targetAudience": "One sentence",
+  "sellingPoints": ["Fact supported by description"],
+  "toneGuidance": "One sentence"
+}
+
+Return valid JSON only.
+`;
+
+  const result = await generateStructured<ProductAnalysis>(
+    prompt,
+    analysisSchema
+  );
+
+  return {
+    targetAudience: result.targetAudience || "General audience",
+    sellingPoints: Array.isArray(result.sellingPoints)
+      ? result.sellingPoints.filter(
+        (point): point is string =>
+          typeof point === "string" && point.trim().length > 0
+      ).slice(0, 5)
+      : [],
+    toneGuidance: result.toneGuidance || "Clear and professional",
+  };
 }
 
 // ------------------------------------------------------------
@@ -88,54 +118,49 @@ export async function generateBlog(
   analysis: ProductAnalysis
 ): Promise<BlogContent> {
   const prompt = `
-You are an experienced SEO content writer and conversion-focused marketing strategist.
+You are an experienced SEO content writer.
 
-Create a high-quality, original WordPress blog post for the product below.
+Write a useful WordPress blog using ONLY these verified product details.
 
-PRODUCT DETAILS:
-Name: ${campaign.productName}
-Description: ${campaign.description}
-Price: ${campaign.price ?? "Not provided"}
-Target audience: ${analysis.targetAudience}
-Key selling points: ${analysis.sellingPoints.join("; ")}
-Brand tone: ${analysis.toneGuidance}
+PRODUCT NAME: ${campaign.productName}
+PRODUCT DESCRIPTION: ${campaign.description}
+PRICE: ${campaign.price ?? "Not provided"}
 
-CONTENT REQUIREMENTS:
-- Write naturally for the target audience.
-- Make the content informative, persuasive, and useful.
-- Avoid generic AI-sounding phrases and repetitive claims.
-- Do not invent product specifications, customer reviews, discounts, guarantees, statistics, or certifications.
-- Mention the price only when provided.
-- Use the same language as the product description unless explicitly instructed otherwise.
-- Focus on benefits supported by the product details.
-- Include a natural call to action without inventing a purchase URL.
+AUDIENCE: ${analysis.targetAudience}
+TONE: ${analysis.toneGuidance}
 
-SEO REQUIREMENTS:
-- Create a compelling SEO title under 60 characters.
-- Create a meta description under 155 characters.
-- Include the product name naturally in the title and introduction.
-- Use relevant search terms naturally without keyword stuffing.
-- Structure the article with Markdown headings (## and ###).
-- Use short paragraphs and occasional bullet points.
-- Write approximately 400-600 words.
+IMPORTANT FACTUAL RULES:
+- The product description is the ONLY source of product facts.
+- Do not add features from your general knowledge.
+- Do not assume that this product has any technology, specification,
+  accessory, connectivity, material or certification.
+- Never invent Dolby Atmos, Bluetooth, Wi-Fi, HDMI, battery,
+  warranty, reviews, ratings or performance figures unless explicitly
+  mentioned in the product description.
+- Do not turn assumptions into facts.
+- If the description contains only a few details, write a shorter,
+  honest article based on those details.
+- Do not repeat unsupported claims to increase article length.
+- Price must only be mentioned if provided.
+- Do not invent discounts, guarantees, statistics or purchase links.
 
-ARTICLE STRUCTURE:
-1. Engaging introduction
-2. Product overview
-3. Key features and benefits
-4. Who this product is suitable for
-5. Reasons to consider the product
-6. Natural conclusion and call to action
+CONTENT:
+- Natural, professional and engaging writing.
+- SEO title under 60 characters.
+- Meta description under 155 characters.
+- Use Markdown headings.
+- Include an introduction, product overview, benefits,
+  suitable audience and conclusion.
+- Target approximately 300-400 words, but factual accuracy is more important.
 
-OUTPUT:
-Return a valid JSON object containing exactly:
+Return exactly this JSON:
 {
   "seoTitle": "SEO title",
-  "metaDescription": "SEO meta description",
-  "blogMarkdown": "Complete Markdown blog post"
+  "metaDescription": "Meta description",
+  "blogMarkdown": "Complete Markdown article"
 }
 
-Return only JSON.
+Return valid JSON only.
 `;
 
   const result = await generateStructured<BlogContent>(
@@ -189,74 +214,52 @@ export async function generateSocial(
   const prompt = `
 You are a professional social media marketing strategist.
 
-Create original, platform-specific social media content for the following product.
+Create platform-specific marketing content using ONLY verified facts.
 
-PRODUCT DETAILS:
-Product name: ${campaign.productName}
-Description: ${campaign.description}
-Price: ${campaign.price ?? "Not provided"}
-Target audience: ${analysis.targetAudience}
-Selling points: ${analysis.sellingPoints.join("; ")}
-Brand tone: ${analysis.toneGuidance}
+PRODUCT NAME: ${campaign.productName}
+PRODUCT DESCRIPTION: ${campaign.description}
+PRICE: ${campaign.price ?? "Not provided"}
 
-GLOBAL RULES:
-- Each platform must have a different writing style.
-- Maintain consistent product facts across all platforms.
-- Avoid repetitive, robotic, or generic marketing language.
-- Do not invent discounts, offers, reviews, certifications, or product claims.
-- Do not invent links, phone numbers, or brand handles.
-- Use the language of the product description.
-- Mention the price only if provided.
-- Include a relevant call to action.
-- Return only valid JSON.
+AUDIENCE: ${analysis.targetAudience}
+TONE: ${analysis.toneGuidance}
 
-PLATFORM 1: X (TWITTER)
+STRICT RULES:
+- Product description is the only source of product facts.
+- Never invent specifications, technologies or features.
+- Never assume Dolby Atmos, Bluetooth, Wi-Fi, HDMI,
+  battery, warranty, certifications or accessories.
+- Never add unsupported performance claims.
+- Do not use general product-category knowledge as product facts.
+- If information is limited, write simple and honest marketing copy.
+- Price only when provided.
+- Do not invent offers, discounts, reviews or links.
+- All platforms must contain consistent product facts.
+
+X:
 - Maximum 280 characters including hashtags.
-- Use a strong opening hook.
-- Focus on one compelling benefit.
-- Keep the writing short, clear, and engaging.
-- Use at most 2 relevant hashtags.
-- Avoid unnecessary emojis.
+- Short and engaging.
+- Maximum 2 hashtags.
 
-PLATFORM 2: LINKEDIN
-- Write approximately 100-160 words.
-- Use a professional but conversational tone.
-- Start with an attention-grabbing opening.
-- Explain the product's practical value.
-- Include short paragraphs for readability.
-- Highlight relevant benefits without exaggeration.
-- Finish with a natural call to action.
-- Use no more than 3 relevant hashtags.
+LINKEDIN:
+- Approximately 80-130 words.
+- Professional and conversational.
+- Focus on verified product benefits.
 
-PLATFORM 3: INSTAGRAM
-- Write an engaging caption of approximately 60-120 words.
-- Begin with an interesting hook.
-- Explain the product's most attractive benefits.
-- Use natural, friendly language.
-- Use emojis sparingly when appropriate.
-- End with a call to action.
-- Include 5-8 relevant hashtags at the end of the caption.
-- Keep the caption below 2200 characters.
+INSTAGRAM:
+- Approximately 60-100 words.
+- Friendly and engaging.
+- 5-8 relevant hashtags.
+- Maximum 2200 characters.
 
-HASHTAGS:
-- Generate 5-8 relevant Instagram hashtags.
-- Return hashtags separately without the # symbol.
-- Avoid irrelevant or misleading trending hashtags.
-- Prefer product, audience, and niche-specific tags.
-
-OUTPUT FORMAT:
+Return exactly:
 {
-  "xPost": "Complete X post",
-  "linkedinPost": "Complete LinkedIn post",
+  "xPost": "X post",
+  "linkedinPost": "LinkedIn post",
   "instagramCaption": "Instagram caption without hashtags",
   "hashtags": ["hashtag1", "hashtag2"]
 }
 
-IMPORTANT:
-The instagramCaption field must not include hashtags.
-Hashtags will be appended automatically by the application.
-
-Return only JSON.
+Return valid JSON only.
 `;
 
   const result = await generateStructured<SocialContent>(
@@ -277,9 +280,7 @@ Return only JSON.
       new Set(
         result.hashtags
           .filter((tag): tag is string => typeof tag === "string")
-          .map((tag) =>
-            tag.trim().replace(/^#+/, "").replace(/\s+/g, "")
-          )
+          .map((tag) => tag.trim().replace(/^#+/, "").replace(/\s+/g, ""))
           .filter(Boolean)
       )
     ).slice(0, 8)
