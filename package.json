@@ -8,8 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
-    "worker": "tsx watch workers/campaign-worker.ts",
-    "publisher": "tsx watch workers/publishing-worker.ts"
+    "worker": "tsx workers/campaign-worker.ts",
+    "publisher": "tsx workers/publishing-worker.ts",
+    "worker:dev": "tsx watch workers/campaign-worker.ts",
+    "publisher:dev": "tsx watch workers/publishing-worker.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",
@@ -36,7 +38,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.4",
     "tailwindcss": "^4",
-    "tsx": "^4.23.13",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }
