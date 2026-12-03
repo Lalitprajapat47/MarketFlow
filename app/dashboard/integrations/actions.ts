@@ -89,7 +89,7 @@ export async function connectWordPress(formData: FormData) {
 }
 
 
-export async function connectInstagram(_formData: FormData) {
+export async function connectInstagram() {
   const session = await getSession();
   if (!session) redirect("/login");
 
