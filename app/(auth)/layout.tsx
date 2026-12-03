@@ -17,6 +17,7 @@ import {
   Package,
   Send,
 } from "lucide-react";
+import MarketFlowLogo from "@/components/MarketFlowLogo";
 
 type SlideItem = {
   id: number;
@@ -38,7 +39,7 @@ const SLIDES: SlideItem[] = [
     titleAccent: "Skip the brief.",
     description:
       "Add a product name, price, photo, and target audience once — MarketFlow understands your brand voice instantly.",
-    image: "/auth/slide-1.png",
+    image: "/auth/slide-1.webp",
   },
   {
     id: 1,
@@ -48,7 +49,7 @@ const SLIDES: SlideItem[] = [
     titleAccent: "Full campaign studio.",
     description:
       "AI simultaneously crafts an SEO blog article, studio-grade 1:1 marketing banner, and platform-tailored social copy.",
-    image: "/auth/slide-2.png",
+    image: "/auth/slide-2.webp",
   },
   {
     id: 2,
@@ -58,7 +59,7 @@ const SLIDES: SlideItem[] = [
     titleAccent: "Publish everywhere.",
     description:
       "Queue posts across LinkedIn, X, Instagram, and WordPress — our background worker delivers them right on schedule.",
-    image: "/auth/slide-3.png",
+    image: "/auth/slide-3.webp",
   },
 ];
 
@@ -296,13 +297,8 @@ export default function AuthLayout({
     >
       {/* Top Floating Navigation Bar */}
       <div className="mb-5 flex w-full max-w-[1040px] items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-coral text-white shadow-[0_4px_12px_rgba(242,84,45,0.35)]">
-            <Sparkles size={15} strokeWidth={2.2} />
-          </div>
-          <span className="text-sm font-bold tracking-tight text-navy">
-            MarketFlow <span className="text-coral">AI</span>
-          </span>
+        <Link href="/" className="flex items-center">
+          <MarketFlowLogo size={36} showWordmark darkText />
         </Link>
 
         <Link
@@ -323,21 +319,19 @@ export default function AuthLayout({
             <div className="mb-8 inline-grid grid-cols-2 rounded-full border border-border bg-surface-subtle p-1">
               <Link
                 href="/login"
-                className={`rounded-full px-5 py-2 text-center text-xs font-semibold transition ${
-                  !isRegister
+                className={`rounded-full px-5 py-2 text-center text-xs font-semibold transition ${!isRegister
                     ? "bg-navy-dark text-white shadow-xs"
                     : "text-muted hover:text-navy"
-                }`}
+                  }`}
               >
                 Log in
               </Link>
               <Link
                 href="/register"
-                className={`rounded-full px-5 py-2 text-center text-xs font-semibold transition ${
-                  isRegister
+                className={`rounded-full px-5 py-2 text-center text-xs font-semibold transition ${isRegister
                     ? "bg-navy-dark text-white shadow-xs"
                     : "text-muted hover:text-navy"
-                }`}
+                  }`}
               >
                 Create account
               </Link>
@@ -385,20 +379,20 @@ export default function AuthLayout({
                   <div
                     key={slide.id}
                     aria-hidden={!isActive}
-                    className={`transition-all duration-500 ease-out ${
-                      isActive
+                    className={`transition-all duration-500 ease-out ${isActive
                         ? "relative translate-y-0 opacity-100"
                         : "pointer-events-none absolute inset-0 translate-y-3 opacity-0"
-                    }`}
+                      }`}
                   >
                     {slide.image ? (
-                      <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/15 bg-[#16181d] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+                      <div className="relative aspect-video w-full overflow-hidden rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
                         <Image
                           src={slide.image}
                           alt={slide.badge}
                           fill
-                          sizes="460px"
-                          className="object-cover"
+                          priority={idx === 0}
+                          sizes="(max-width: 1024px) 100vw, 480px"
+                          className="scale-[1.11] object-cover"
                         />
                       </div>
                     ) : (
@@ -432,11 +426,10 @@ export default function AuthLayout({
                     type="button"
                     onClick={() => setActiveSlide(idx)}
                     aria-label={`Show ${slide.badge}`}
-                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                      isActive
+                    className={`h-1.5 rounded-full transition-all duration-300 ${isActive
                         ? "w-10 bg-coral"
                         : "w-3 bg-white/20 hover:bg-white/40"
-                    }`}
+                      }`}
                   />
                 );
               })}
