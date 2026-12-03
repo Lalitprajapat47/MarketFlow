@@ -2,13 +2,22 @@
 
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+  AlertCircle,
+  ArrowRight,
+} from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -37,64 +46,100 @@ function LoginForm() {
   }
 
   return (
-    <>
-      <h1 className="mb-1 font-serif text-xl font-bold text-navy">
+    <div>
+      <h1 className="font-serif text-3xl font-bold tracking-tight text-navy">
         Welcome back
       </h1>
-      <p className="mb-6 text-sm text-muted">
-        Log in to manage your marketing campaigns.
+      <p className="mt-2 text-sm text-muted">
+        Enter your credentials to open your campaign workspace.
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">
-            Email
+          <label
+            htmlFor="login-email"
+            className="mb-1.5 block text-xs font-semibold text-navy"
+          >
+            Email address
           </label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-navy focus:ring-1 focus:ring-navy"
-            placeholder="you@company.com"
-          />
+          <div className="relative">
+            <Mail
+              size={15}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-light"
+            />
+            <input
+              id="login-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-border bg-surface-subtle py-3 pl-10 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted-light focus:border-navy focus:bg-white focus:ring-4 focus:ring-navy/5"
+              placeholder="you@company.com"
+            />
+          </div>
         </div>
+
         <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">
+          <label
+            htmlFor="login-password"
+            className="mb-1.5 block text-xs font-semibold text-navy"
+          >
             Password
           </label>
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-navy focus:ring-1 focus:ring-navy"
-            placeholder="••••••••"
-          />
+          <div className="relative">
+            <Lock
+              size={15}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-light"
+            />
+            <input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-border bg-surface-subtle py-3 pl-10 pr-11 text-sm text-foreground outline-none transition placeholder:text-muted-light focus:border-navy focus:bg-white focus:ring-4 focus:ring-navy/5"
+              placeholder="••••••••"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-muted-light transition hover:text-navy"
+            >
+              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </div>
         </div>
 
         {error && (
-          <p className="rounded-lg bg-coral-soft px-3 py-2 text-sm text-coral">
-            {error}
-          </p>
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-coral/25 bg-coral-soft px-3.5 py-3 text-xs font-medium text-coral"
+          >
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </div>
         )}
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-lg bg-navy py-2.5 text-sm font-semibold text-white transition hover:bg-navy-dark disabled:opacity-60"
+          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy-dark py-3.5 text-sm font-semibold text-white transition hover:bg-coral active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? "Logging in…" : "Log in"}
+          {loading ? (
+            <>
+              <LoaderCircle size={16} className="animate-spin" />
+              Signing in…
+            </>
+          ) : (
+            <>
+              Continue to Studio
+              <ArrowRight size={15} />
+            </>
+          )}
         </button>
       </form>
-
-      <p className="mt-6 text-center text-sm text-muted">
-        Don&apos;t have an account?{" "}
-        <Link href="/register" className="font-medium text-coral">
-          Sign up
-        </Link>
-      </p>
-    </>
+    </div>
   );
 }
 

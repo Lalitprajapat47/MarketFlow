@@ -1,21 +1,22 @@
-
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Inter, Lora } from "next/font/google";
+import { Plus_Jakarta_Sans, Lora } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-sans-ui",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const lora = Lora({
   variable: "--font-lora",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "MarketFlow AI",
+  title: "MarketFlow AI — Autonomous Marketing Studio",
   description:
     "Turn one product input into a complete marketing campaign — SEO blog, social posts and a marketing banner, generated, scheduled and published automatically.",
 };
@@ -24,8 +25,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${lora.variable} h-full`}>
-      <body className="min-h-full font-sans antialiased">
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${lora.variable} h-full`}
+    >
+      <body className="min-h-full bg-background font-sans text-foreground antialiased selection:bg-coral/20 selection:text-coral">
         {children}
       </body>
     </html>
