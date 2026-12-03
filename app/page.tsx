@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  Sparkles,
   FileText,
   Share2,
   CalendarClock,
@@ -10,6 +9,7 @@ import {
   Zap,
   Globe,
 } from "lucide-react";
+import MarketFlowLogo from "@/components/MarketFlowLogo";
 
 const steps = [
   {
@@ -43,13 +43,8 @@ export default function Home() {
       {/* Floating Pill Navbar */}
       <header className="sticky top-0 z-40 px-4 pt-4 sm:px-6">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between rounded-full border border-border bg-white/85 px-4 shadow-[0_4px_20px_rgba(14,15,18,0.04)] backdrop-blur-md sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-coral text-white shadow-[0_4px_12px_rgba(242,84,45,0.4)]">
-              <Sparkles size={16} strokeWidth={2.2} />
-            </div>
-            <span className="text-[15px] font-bold tracking-tight text-navy">
-              MarketFlow <span className="text-coral">AI</span>
-            </span>
+          <Link href="/" className="flex items-center">
+            <MarketFlowLogo size={36} showWordmark darkText />
           </Link>
 
           <nav className="hidden items-center gap-7 text-xs font-semibold text-muted md:flex">
@@ -259,7 +254,7 @@ export default function Home() {
                   </p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-border">
+                <div className="mt-6 border-t border-border pt-4">
                   <span className="inline-flex rounded-full bg-surface-subtle px-3 py-1 text-[11px] font-semibold text-muted">
                     {step.tag}
                   </span>
