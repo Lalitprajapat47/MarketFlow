@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -27,10 +27,6 @@ const links = [
 export function Sidebar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
 
   const navigation = (
     <>
@@ -108,6 +104,7 @@ export function Sidebar() {
           <span className="px-2 font-serif text-lg font-bold text-white">
             MarketFlow AI
           </span>
+
           <button
             type="button"
             onClick={() => setOpen(false)}
