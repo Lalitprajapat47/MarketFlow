@@ -3,7 +3,6 @@ import {
   Sparkles,
   FileText,
   Share2,
-  Image as ImageIcon,
   CalendarClock,
 } from "lucide-react";
 

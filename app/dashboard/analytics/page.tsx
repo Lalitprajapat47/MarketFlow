@@ -10,16 +10,7 @@ const platforms = [
   { key: "WORDPRESS", label: "WordPress" },
 ];
 
-const statusStyles: Record<string, string> = {
-  PUBLISHED: "bg-teal-500",
-  FAILED: "bg-coral",
-  PENDING: "bg-amber-500",
-  PROCESSING: "bg-blue-500",
-};
 
-function getDayKey(date: Date) {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
 
 export default async function AnalyticsPage() {
   const session = await getSession();
