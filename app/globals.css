@@ -1,22 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f5f6fa;
-  --foreground: #1b2333;
+  --background: #f3f2ee;
+  --surface: #ffffff;
+  --surface-subtle: #faf9f6;
+  --foreground: #141518;
 
-  --color-navy: #1b2a4a;
-  --color-navy-dark: #121c33;
-  --color-coral: #f0603c;
-  --color-coral-soft: #fce3da;
-  --color-teal: #0e9488;
-  --color-teal-soft: #dcf0ec;
-  --color-border: #e3e6ef;
-  --color-muted: #667085;
-  --color-muted-light: #8a93a8;
+  /* Mapped to Obsidian + Flame Orange palette so existing pages stay intact */
+  --color-navy: #141518;
+  --color-navy-dark: #0e0f12;
+  --color-coral: #f2542d;
+  --color-coral-soft: #fff0eb;
+  --color-teal: #0d9488;
+  --color-teal-soft: #e6f7f5;
+  --color-border: #e6e4de;
+  --color-muted: #6b6e76;
+  --color-muted-light: #9a9da6;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
   --color-foreground: var(--foreground);
   --color-navy: var(--color-navy);
   --color-navy-dark: var(--color-navy-dark);
@@ -27,11 +32,24 @@
   --color-border: var(--color-border);
   --color-muted: var(--color-muted);
   --color-muted-light: var(--color-muted-light);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-sans-ui);
   --font-serif: var(--font-lora);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Signature Bento Card utility */
+.bento-card {
+  background: var(--surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 2px rgba(17, 18, 21, 0.03);
+}
+
+/* Flame Orange Mesh Gradient (for Hero KPI / CTA cards) */
+.bg-flame-mesh {
+  background: radial-gradient(circle at 85% 15%, #ff8a5b 0%, #f2542d 42%, #181414 100%);
 }
