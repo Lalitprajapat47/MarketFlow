@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   User,
@@ -11,7 +12,20 @@ import {
   LoaderCircle,
   AlertCircle,
   ArrowRight,
+  Check,
 } from "lucide-react";
+
+function getPasswordStrength(pw: string) {
+  if (!pw) return { score: 0, label: "", color: "bg-border" };
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/[0-9]/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score += 1;
+
+  if (score <= 1) return { score: 1, label: "Weak", color: "bg-coral" };
+  if (score === 2) return { score: 2, label: "Good", color: "bg-amber-500" };
+  return { score: 3, label: "Strong", color: "bg-teal" };
+}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -22,27 +36,40 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const strength = getPasswordStrength(password);
+  const meetsMinLength = password.length >= 8;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
+
     setError(null);
     setLoading(true);
 
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password }),
-    });
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        }),
+      });
 
-    setLoading(false);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "Something went wrong. Please try again.");
+        setLoading(false);
+        return;
+      }
 
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.error ?? "Something went wrong. Please try again.");
-      return;
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Network error. Please check your connection and try again.");
+      setLoading(false);
     }
-
-    router.push("/dashboard");
-    router.refresh();
   }
 
   return (
@@ -62,18 +89,22 @@ export default function RegisterPage() {
           >
             Full name
           </label>
-          <div className="relative">
+          <div className="group relative">
             <User
               size={15}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-light"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-light transition group-focus-within:text-coral"
             />
             <input
               id="register-name"
               type="text"
+              autoComplete="name"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-border bg-surface-subtle py-3 pl-10 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted-light focus:border-navy focus:bg-white focus:ring-4 focus:ring-navy/5"
+              onChange={(e) => {
+                setName(e.target.value);
+                if (error) setError(null);
+              }}
+              className="w-full rounded-xl border border-border bg-surface-subtle py-3 pl-10 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted-light focus:border-coral focus:bg-white focus:ring-4 focus:ring-coral/10"
               placeholder="Lalit Prajapat"
             />
           </div>
@@ -86,18 +117,22 @@ export default function RegisterPage() {
           >
             Email address
           </label>
-          <div className="relative">
+          <div className="group relative">
             <Mail
               size={15}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-light"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-light transition group-focus-within:text-coral"
             />
             <input
               id="register-email"
               type="email"
+              autoComplete="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-border bg-surface-subtle py-3 pl-10 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted-light focus:border-navy focus:bg-white focus:ring-4 focus:ring-navy/5"
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) setError(null);
+              }}
+              className="w-full rounded-xl border border-border bg-surface-subtle py-3 pl-10 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted-light focus:border-coral focus:bg-white focus:ring-4 focus:ring-coral/10"
               placeholder="you@company.com"
             />
           </div>
@@ -110,19 +145,23 @@ export default function RegisterPage() {
           >
             Password
           </label>
-          <div className="relative">
+          <div className="group relative">
             <Lock
               size={15}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-light"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-light transition group-focus-within:text-coral"
             />
             <input
               id="register-password"
               type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
               required
               minLength={8}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-border bg-surface-subtle py-3 pl-10 pr-11 text-sm text-foreground outline-none transition placeholder:text-muted-light focus:border-navy focus:bg-white focus:ring-4 focus:ring-navy/5"
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError(null);
+              }}
+              className="w-full rounded-xl border border-border bg-surface-subtle py-3 pl-10 pr-11 text-sm text-foreground outline-none transition placeholder:text-muted-light focus:border-coral focus:bg-white focus:ring-4 focus:ring-coral/10"
               placeholder="At least 8 characters"
             />
             <button
@@ -134,9 +173,32 @@ export default function RegisterPage() {
               {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
           </div>
-          <p className="mt-1.5 text-[11px] text-muted-light">
-            Minimum 8 characters required.
-          </p>
+
+          {/* Live Password Strength Indicator */}
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <div className="flex flex-1 gap-1.5">
+              {[1, 2, 3].map((step) => (
+                <span
+                  key={step}
+                  className={`h-1 flex-1 rounded-full transition-all duration-300 ${
+                    strength.score >= step ? strength.color : "bg-border"
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted">
+              {password ? (
+                <>
+                  {meetsMinLength && (
+                    <Check size={11} className="text-teal" strokeWidth={3} />
+                  )}
+                  <span>{strength.label}</span>
+                </>
+              ) : (
+                <span className="text-muted-light">Min 8 chars</span>
+              )}
+            </span>
+          </div>
         </div>
 
         {error && (
@@ -152,7 +214,7 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-coral py-3.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(242,84,45,0.28)] transition hover:bg-navy-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+          className="bg-flame-mesh mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(242,84,45,0.3)] transition hover:opacity-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? (
             <>
@@ -166,6 +228,16 @@ export default function RegisterPage() {
             </>
           )}
         </button>
+
+        <p className="pt-1 text-center text-xs text-muted">
+          Already have a workspace?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-navy transition hover:text-coral"
+          >
+            Log in
+          </Link>
+        </p>
       </form>
     </div>
   );
