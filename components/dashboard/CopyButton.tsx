@@ -7,12 +7,15 @@ export function CopyButton({
   text,
   label = "Copy",
 }: {
-  text: string;
+  text?: string | null;
   label?: string;
 }) {
   const [copied, setCopied] = useState(false);
 
+  if (!text) return null;
+
   async function handleCopy() {
+    if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
