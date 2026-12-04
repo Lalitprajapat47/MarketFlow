@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Briefcase,
   Globe2,
@@ -8,6 +9,8 @@ import {
   ArrowUpRight,
   Unplug,
   ShieldCheck,
+  CalendarClock,
+  X as CloseIcon,
 } from "lucide-react";
 
 import type { SocialAccount } from "@prisma/client";
@@ -134,6 +137,14 @@ export default async function IntegrationsPage({
             automatically on your behalf.
           </p>
         </div>
+
+        <Link
+          href="/dashboard/scheduler/new"
+          className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-navy-dark px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-coral sm:w-auto"
+        >
+          <CalendarClock size={15} />
+          Schedule Post
+        </Link>
       </div>
 
       {/* Obsidian Connection Hub Banner */}
@@ -195,7 +206,7 @@ export default async function IntegrationsPage({
             </span>
             <Globe2 size={18} className="text-white/90" />
           </div>
-          <div className="mt-6">
+          <div className="mt-5">
             <p className="font-serif text-xl font-bold leading-snug">
               One campaign, four platforms
             </p>
@@ -203,6 +214,13 @@ export default async function IntegrationsPage({
               Once linked, select any connected channel inside Scheduler to
               queue hands-free publishing.
             </p>
+            <Link
+              href="/dashboard/scheduler"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-black/20 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-black/35"
+            >
+              Open Queue
+              <ArrowUpRight size={13} />
+            </Link>
           </div>
         </div>
       </div>
@@ -211,16 +229,25 @@ export default async function IntegrationsPage({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-coral/25 bg-coral-soft p-4"
+          className="flex items-start justify-between gap-3 rounded-2xl border border-coral/25 bg-coral-soft p-4"
         >
-          <AlertCircle size={18} className="mt-0.5 shrink-0 text-coral" />
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-coral">Connection failed</p>
-            <p className="mt-0.5 break-words text-xs leading-relaxed text-navy/80">
-              {ERROR_MESSAGES[error] ||
-                "Something went wrong. Please try again."}
-            </p>
+          <div className="flex min-w-0 items-start gap-3">
+            <AlertCircle size={18} className="mt-0.5 shrink-0 text-coral" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-coral">Connection failed</p>
+              <p className="mt-0.5 break-words text-xs leading-relaxed text-navy/80">
+                {ERROR_MESSAGES[error] ||
+                  "Something went wrong. Please try again."}
+              </p>
+            </div>
           </div>
+          <Link
+            href="/dashboard/integrations"
+            aria-label="Dismiss error"
+            className="rounded-lg p-1 text-coral/70 transition hover:bg-coral/10 hover:text-coral"
+          >
+            <CloseIcon size={15} />
+          </Link>
         </div>
       )}
 
@@ -228,16 +255,27 @@ export default async function IntegrationsPage({
       {connected && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-2xl border border-teal/25 bg-teal-soft p-4"
+          className="flex items-start justify-between gap-3 rounded-2xl border border-teal/25 bg-teal-soft p-4"
         >
-          <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-teal" />
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-teal">Connection successful</p>
-            <p className="mt-0.5 break-words text-xs text-navy/80">
-              {connectedPlatformNames[connected] || connected} is now linked and
-              ready for auto-publishing.
-            </p>
+          <div className="flex min-w-0 items-start gap-3">
+            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-teal" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-teal">
+                Connection successful
+              </p>
+              <p className="mt-0.5 break-words text-xs text-navy/80">
+                {connectedPlatformNames[connected] || connected} is now linked
+                and ready for auto-publishing.
+              </p>
+            </div>
           </div>
+          <Link
+            href="/dashboard/integrations"
+            aria-label="Dismiss notice"
+            className="rounded-lg p-1 text-teal/70 transition hover:bg-teal/10 hover:text-teal"
+          >
+            <CloseIcon size={15} />
+          </Link>
         </div>
       )}
 
@@ -261,13 +299,22 @@ export default async function IntegrationsPage({
             </div>
 
             {linkedin ? (
-              <div className="mb-6 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
-                <p className="text-[11px] font-medium text-muted">
-                  Connected account
-                </p>
-                <p className="mt-0.5 break-words text-sm font-bold text-navy">
-                  {linkedin.accountLabel}
-                </p>
+              <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-muted">
+                    Connected account
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-bold text-navy">
+                    {linkedin.accountLabel}
+                  </p>
+                </div>
+                <Link
+                  href="/dashboard/scheduler?platform=LINKEDIN"
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-coral transition hover:underline"
+                >
+                  Queue
+                  <ArrowUpRight size={13} />
+                </Link>
               </div>
             ) : (
               <p className="mb-6 text-sm leading-relaxed text-muted">
@@ -315,13 +362,22 @@ export default async function IntegrationsPage({
             </div>
 
             {x ? (
-              <div className="mb-6 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
-                <p className="text-[11px] font-medium text-muted">
-                  Connected account
-                </p>
-                <p className="mt-0.5 break-words text-sm font-bold text-navy">
-                  {x.accountLabel}
-                </p>
+              <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-muted">
+                    Connected account
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-bold text-navy">
+                    {x.accountLabel}
+                  </p>
+                </div>
+                <Link
+                  href="/dashboard/scheduler?platform=X"
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-coral transition hover:underline"
+                >
+                  Queue
+                  <ArrowUpRight size={13} />
+                </Link>
               </div>
             ) : (
               <p className="mb-6 text-sm leading-relaxed text-muted">
@@ -372,13 +428,22 @@ export default async function IntegrationsPage({
             </div>
 
             {instagram ? (
-              <div className="mb-6 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
-                <p className="text-[11px] font-medium text-muted">
-                  Connected account
-                </p>
-                <p className="mt-0.5 break-words text-sm font-bold text-navy">
-                  {instagram.accountLabel}
-                </p>
+              <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-muted">
+                    Connected account
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-bold text-navy">
+                    {instagram.accountLabel}
+                  </p>
+                </div>
+                <Link
+                  href="/dashboard/scheduler?platform=INSTAGRAM"
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-coral transition hover:underline"
+                >
+                  Queue
+                  <ArrowUpRight size={13} />
+                </Link>
               </div>
             ) : (
               <p className="mb-6 text-sm leading-relaxed text-muted">
@@ -431,13 +496,22 @@ export default async function IntegrationsPage({
             </div>
 
             {wordpress ? (
-              <div className="mb-6 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
-                <p className="text-[11px] font-medium text-muted">
-                  Connected site
-                </p>
-                <p className="mt-0.5 break-words text-sm font-bold text-navy">
-                  {wordpress.accountLabel}
-                </p>
+              <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-muted">
+                    Connected site
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-bold text-navy">
+                    {wordpress.accountLabel}
+                  </p>
+                </div>
+                <Link
+                  href="/dashboard/scheduler?platform=WORDPRESS"
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-coral transition hover:underline"
+                >
+                  Queue
+                  <ArrowUpRight size={13} />
+                </Link>
               </div>
             ) : (
               <p className="mb-5 text-sm leading-relaxed text-muted">

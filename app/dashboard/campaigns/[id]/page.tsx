@@ -13,12 +13,15 @@ import {
   Volume2,
   Calendar,
   Share2,
+  Download,
+  CalendarClock,
 } from "lucide-react";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { DeleteCampaignButton } from "@/components/dashboard/DeleteCampaignButton";
 import { GenerateContentButton } from "@/components/dashboard/GenerateContentButton";
 import { RegenerateImageButton } from "@/components/dashboard/RegenerateImageButton";
+import { CopyButton } from "@/components/dashboard/CopyButton";
 
 const statusConfig: Record<
   string,
@@ -83,7 +86,17 @@ export default async function CampaignDetailPage({
           Back to campaigns
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {content && (
+            <Link
+              href="/dashboard/scheduler"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-navy-dark px-4 py-2 text-xs font-semibold text-white transition hover:bg-coral"
+            >
+              <CalendarClock size={13} />
+              Schedule Posts
+            </Link>
+          )}
+
           <Link
             href={`/dashboard/campaigns/${campaign.id}/edit`}
             className="inline-flex items-center justify-center gap-1.5 rounded-full border border-border bg-white px-4 py-2 text-xs font-semibold text-navy transition hover:border-navy/30 hover:bg-surface-subtle"
@@ -193,9 +206,7 @@ export default async function CampaignDetailPage({
             <Sparkles size={18} />
           </div>
           <div>
-            <h2 className="text-base font-bold text-navy">
-              AI Content Studio
-            </h2>
+            <h2 className="text-base font-bold text-navy">AI Content Studio</h2>
             <p className="text-xs text-muted">
               Generated banner, SEO blog article, and platform-ready social copy
             </p>
@@ -233,16 +244,28 @@ export default async function CampaignDetailPage({
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {content.generatedImageUrl && (
               <div className="flex flex-col justify-between rounded-[24px] bg-navy-dark p-5 text-white shadow-[0_12px_32px_rgba(14,15,18,0.16)] lg:col-span-5">
-                <div className="mb-4 flex items-center justify-between">
+                <div className="mb-4 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ImageIcon size={15} className="text-coral" />
                     <span className="text-xs font-semibold uppercase tracking-wider text-white/80">
                       Marketing Banner
                     </span>
                   </div>
-                  <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-white/75">
-                    1:1 Studio
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-white/75">
+                      1:1 Studio
+                    </span>
+                    <a
+                      href={content.generatedImageUrl}
+                      download={`${campaign.productName.toLowerCase().replace(/\s+/g, "-")}-banner.png`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white transition hover:bg-coral"
+                    >
+                      <Download size={11} />
+                      Save
+                    </a>
+                  </div>
                 </div>
 
                 <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-white/10 bg-black/40">
@@ -263,7 +286,7 @@ export default async function CampaignDetailPage({
                 content.generatedImageUrl ? "lg:col-span-7" : "lg:col-span-12"
               }`}
             >
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-soft text-teal">
                     <FileText size={14} />
@@ -272,9 +295,15 @@ export default async function CampaignDetailPage({
                     SEO Blog Article
                   </span>
                 </div>
-                <span className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted">
-                  Markdown
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted">
+                    Markdown
+                  </span>
+                  <CopyButton
+                    text={`# ${content.seoTitle}\n\n${content.blogMarkdown}`}
+                    label="Copy blog"
+                  />
+                </div>
               </div>
 
               <h3 className="break-words font-serif text-xl font-bold leading-snug text-navy">
@@ -312,9 +341,7 @@ export default async function CampaignDetailPage({
                     </span>
                     X (Twitter)
                   </span>
-                  <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[10px] font-semibold text-muted">
-                    Short-form
-                  </span>
+                  <CopyButton text={content.xPost} />
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
                   {content.xPost}
@@ -330,9 +357,7 @@ export default async function CampaignDetailPage({
                     </span>
                     LinkedIn
                   </span>
-                  <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[10px] font-semibold text-muted">
-                    Professional
-                  </span>
+                  <CopyButton text={content.linkedinPost} />
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
                   {content.linkedinPost}
@@ -348,9 +373,7 @@ export default async function CampaignDetailPage({
                     </span>
                     Instagram
                   </span>
-                  <span className="rounded-full bg-coral-soft px-2 py-0.5 text-[10px] font-semibold text-coral">
-                    Visual Caption
-                  </span>
+                  <CopyButton text={content.instagramCaption} />
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
                   {content.instagramCaption}
@@ -361,19 +384,25 @@ export default async function CampaignDetailPage({
 
           {/* Row 3: Hashtags Strip */}
           {content.hashtags.length > 0 && (
-            <div className="bento-card flex flex-wrap items-center gap-2 px-5 py-4">
-              <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-bold text-navy">
-                <Hash size={14} className="text-coral" />
-                Suggested Tags
-              </span>
-              {content.hashtags.map((tag: string) => (
-                <span
-                  key={tag}
-                  className="break-all rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs font-semibold text-navy transition hover:border-coral/40 hover:bg-coral-soft hover:text-coral"
-                >
-                  #{tag}
+            <div className="bento-card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-bold text-navy">
+                  <Hash size={14} className="text-coral" />
+                  Suggested Tags
                 </span>
-              ))}
+                {content.hashtags.map((tag: string) => (
+                  <span
+                    key={tag}
+                    className="break-all rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs font-semibold text-navy transition hover:border-coral/40 hover:bg-coral-soft hover:text-coral"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+              <CopyButton
+                text={content.hashtags.map((t: string) => `#${t}`).join(" ")}
+                label="Copy all"
+              />
             </div>
           )}
         </div>

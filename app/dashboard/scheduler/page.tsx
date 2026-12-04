@@ -9,12 +9,14 @@ import {
   FileText,
   Plus,
   ArrowUpRight,
+  RotateCcw,
 } from "lucide-react";
 import type { ScheduledPost, Campaign } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { RetryScheduledPostButton } from "@/components/dashboard/RetryScheduledPostButton";
 import { CancelScheduledPostButton } from "@/components/dashboard/CancelScheduledPostButton";
+import { CopyButton } from "@/components/dashboard/CopyButton";
 
 const statusConfig: Record<
   string,
@@ -74,16 +76,33 @@ const filters = [
   { label: "Failed", value: "FAILED" },
 ] as const;
 
+const platformFilters = [
+  { label: "All Channels", value: "ALL" },
+  { label: "LinkedIn", value: "LINKEDIN" },
+  { label: "X", value: "X" },
+  { label: "WordPress", value: "WORDPRESS" },
+  { label: "Instagram", value: "INSTAGRAM" },
+] as const;
+
 type StatusFilter = (typeof filters)[number]["value"];
+type PlatformFilter = (typeof platformFilters)[number]["value"];
 
 type PostWithCampaign = ScheduledPost & {
   campaign: Campaign;
 };
 
+function buildSchedulerHref(status: StatusFilter, platform: PlatformFilter) {
+  const query = new URLSearchParams();
+  if (status !== "ALL") query.set("status", status);
+  if (platform !== "ALL") query.set("platform", platform);
+  const qs = query.toString();
+  return qs ? `/dashboard/scheduler?${qs}` : "/dashboard/scheduler";
+}
+
 export default async function SchedulerPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; platform?: string }>;
 }) {
   const session = await getSession();
 
@@ -97,6 +116,12 @@ export default async function SchedulerPage({
     ? (params.status as StatusFilter)
     : "ALL";
 
+  const selectedPlatform: PlatformFilter = platformFilters.some(
+    (pf) => pf.value === params.platform
+  )
+    ? (params.platform as PlatformFilter)
+    : "ALL";
+
   const baseWhere = {
     campaign: {
       userId: session.sub,
@@ -106,6 +131,9 @@ export default async function SchedulerPage({
   const where = {
     ...baseWhere,
     ...(selectedStatus !== "ALL" ? { status: selectedStatus } : {}),
+    ...(selectedPlatform !== "ALL"
+      ? { platform: selectedPlatform as ScheduledPost["platform"] }
+      : {}),
   };
 
   const [
@@ -144,22 +172,33 @@ export default async function SchedulerPage({
     FAILED: failedCount,
   };
 
+  const completedTotal = publishedCount + failedCount;
+  const successRate =
+    completedTotal > 0 ? Math.round((publishedCount / completedTotal) * 100) : null;
+  const isFiltered = selectedStatus !== "ALL" || selectedPlatform !== "ALL";
+
   return (
     <div className="w-full min-w-0 space-y-6 pb-10">
       {/* Header Row */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="min-w-0">
-          <div className="mb-1.5 flex flex-wrap items-center gap-3">
+          <div className="mb-1.5 flex flex-wrap items-center gap-2.5">
             <h1 className="font-serif text-3xl font-bold tracking-tight text-navy">
-              Publishing History
+              Publishing Queue
             </h1>
             <span className="rounded-full border border-border bg-white px-3 py-1 text-xs font-semibold text-muted">
-              {totalCount} queued &amp; sent
+              {totalCount} total
             </span>
+            {successRate !== null && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-soft px-3 py-1 text-xs font-semibold text-teal">
+                <span className="h-1.5 w-1.5 rounded-full bg-teal" />
+                {successRate}% delivery rate
+              </span>
+            )}
           </div>
           <p className="max-w-2xl text-sm text-muted">
-            Monitor scheduled posts and live publishing activity across all your
-            connected platforms.
+            Monitor scheduled posts, retry failures, and track live publishing
+            across your connected channels.
           </p>
         </div>
 
@@ -172,10 +211,17 @@ export default async function SchedulerPage({
         </Link>
       </div>
 
-      {/* Bento Summary KPI Row */}
+      {/* Clickable Bento Summary KPI Row */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {/* Hero Flame Card */}
-        <div className="bg-flame-mesh relative overflow-hidden rounded-[24px] p-5 text-white shadow-[0_10px_28px_rgba(242,84,45,0.22)]">
+        <Link
+          href={buildSchedulerHref("ALL", "ALL")}
+          className={`bg-flame-mesh group relative overflow-hidden rounded-[24px] p-5 text-white shadow-[0_10px_28px_rgba(242,84,45,0.22)] transition duration-200 hover:-translate-y-0.5 ${
+            selectedStatus === "ALL" && selectedPlatform === "ALL"
+              ? "ring-2 ring-navy-dark/30 ring-offset-2"
+              : ""
+          }`}
+        >
           <div className="mb-5 flex items-center justify-between">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-black/25 backdrop-blur-sm">
               <FileText size={17} className="text-white" />
@@ -188,10 +234,17 @@ export default async function SchedulerPage({
           <p className="mt-1 font-serif text-3xl font-bold tracking-tight sm:text-4xl">
             {totalCount}
           </p>
-        </div>
+        </Link>
 
         {/* Pending */}
-        <div className="bento-card flex flex-col justify-between p-5 transition hover:border-navy/20">
+        <Link
+          href={buildSchedulerHref("PENDING", selectedPlatform)}
+          className={`bento-card flex flex-col justify-between p-5 transition duration-200 hover:-translate-y-0.5 hover:border-navy/25 ${
+            selectedStatus === "PENDING"
+              ? "border-amber-400 ring-2 ring-amber-400/20"
+              : ""
+          }`}
+        >
           <div className="mb-5 flex items-center justify-between">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
               <Clock3 size={17} />
@@ -206,10 +259,17 @@ export default async function SchedulerPage({
               {pendingCount}
             </p>
           </div>
-        </div>
+        </Link>
 
         {/* Published */}
-        <div className="bento-card flex flex-col justify-between p-5 transition hover:border-navy/20">
+        <Link
+          href={buildSchedulerHref("PUBLISHED", selectedPlatform)}
+          className={`bento-card flex flex-col justify-between p-5 transition duration-200 hover:-translate-y-0.5 hover:border-navy/25 ${
+            selectedStatus === "PUBLISHED"
+              ? "border-teal ring-2 ring-teal/20"
+              : ""
+          }`}
+        >
           <div className="mb-5 flex items-center justify-between">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-soft text-teal">
               <CheckCircle2 size={17} />
@@ -224,10 +284,17 @@ export default async function SchedulerPage({
               {publishedCount}
             </p>
           </div>
-        </div>
+        </Link>
 
         {/* Failed */}
-        <div className="bento-card flex flex-col justify-between p-5 transition hover:border-navy/20">
+        <Link
+          href={buildSchedulerHref("FAILED", selectedPlatform)}
+          className={`bento-card flex flex-col justify-between p-5 transition duration-200 hover:-translate-y-0.5 hover:border-navy/25 ${
+            selectedStatus === "FAILED"
+              ? "border-coral ring-2 ring-coral/20"
+              : ""
+          }`}
+        >
           <div className="mb-5 flex items-center justify-between">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-coral-soft text-coral">
               <AlertCircle size={17} />
@@ -242,58 +309,83 @@ export default async function SchedulerPage({
               {failedCount}
             </p>
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Live Worker Processing Indicator */}
       {processingCount > 0 && (
-        <div className="flex items-center gap-3.5 rounded-2xl bg-navy-dark px-5 py-4 text-white shadow-md">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-coral/20 text-coral">
-            <LoaderCircle size={18} className="animate-spin" />
+        <div className="flex items-center justify-between gap-3.5 rounded-2xl bg-navy-dark px-5 py-4 text-white shadow-md">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-coral/20 text-coral">
+              <LoaderCircle size={18} className="animate-spin" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">
+                {processingCount} post{processingCount > 1 ? "s" : ""} currently
+                publishing
+              </p>
+              <p className="text-xs text-white/60">
+                Your background worker is actively delivering to connected
+                channels.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">
-              {processingCount} post{processingCount > 1 ? "s" : ""} currently
-              publishing
-            </p>
-            <p className="text-xs text-white/60">
-              Your background publishing worker is actively delivering to
-              connected channels.
-            </p>
-          </div>
+          <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-400 sm:inline-flex">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+            Worker Live
+          </span>
         </div>
       )}
 
-      {/* Segmented Status Filter Pills */}
-      <div className="-mx-1 overflow-x-auto px-1 pb-1">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white p-1.5">
-          {filters.map((filter) => {
-            const active = selectedStatus === filter.value;
+      {/* Dual Filter Bar: Status Pills + Channel Pills */}
+      <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+        {/* Status Segmented Bar */}
+        <div className="-mx-1 overflow-x-auto px-1 pb-1 lg:pb-0">
+          <div className="inline-flex items-center gap-1 rounded-full border border-border bg-white p-1.5">
+            {filters.map((filter) => {
+              const active = selectedStatus === filter.value;
 
-            return (
-              <Link
-                key={filter.value}
-                href={
-                  filter.value === "ALL"
-                    ? "/dashboard/scheduler"
-                    : `/dashboard/scheduler?status=${filter.value}`
-                }
-                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${
-                  active
-                    ? "bg-navy-dark text-white shadow-xs"
-                    : "text-muted hover:bg-surface-subtle hover:text-navy"
-                }`}
-              >
-                <span>{filter.label}</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              return (
+                <Link
+                  key={filter.value}
+                  href={buildSchedulerHref(filter.value, selectedPlatform)}
+                  className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? "bg-white/15 text-white"
-                      : "bg-surface-subtle text-muted"
+                      ? "bg-navy-dark text-white shadow-xs"
+                      : "text-muted hover:bg-surface-subtle hover:text-navy"
                   }`}
                 >
-                  {counts[filter.value]}
-                </span>
+                  <span>{filter.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      active
+                        ? "bg-white/15 text-white"
+                        : "bg-surface-subtle text-muted"
+                    }`}
+                  >
+                    {counts[filter.value]}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Channel Filter Chips */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {platformFilters.map((pf) => {
+            const active = selectedPlatform === pf.value;
+            return (
+              <Link
+                key={pf.value}
+                href={buildSchedulerHref(selectedStatus, pf.value)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "border-coral bg-coral-soft text-coral"
+                    : "border-border bg-white text-muted hover:border-navy/25 hover:text-navy"
+                }`}
+              >
+                {pf.label}
               </Link>
             );
           })}
@@ -308,20 +400,32 @@ export default async function SchedulerPage({
           </div>
 
           <p className="font-serif text-lg font-bold text-navy">
-            No posts in this view
+            {isFiltered ? "No posts match these filters" : "No scheduled posts yet"}
           </p>
           <p className="mt-1 max-w-sm text-sm text-muted">
-            Schedule a generated campaign post to automate publishing across
-            your connected social platforms.
+            {isFiltered
+              ? "Try clearing your active status or channel filter to view the full publishing queue."
+              : "Schedule a generated campaign post to automate publishing across your connected social platforms."}
           </p>
 
-          <Link
-            href="/dashboard/scheduler/new"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-navy-dark px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-coral"
-          >
-            <Plus size={16} />
-            Schedule a post
-          </Link>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            {isFiltered && (
+              <Link
+                href="/dashboard/scheduler"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-5 py-2.5 text-sm font-semibold text-navy transition hover:bg-surface-subtle"
+              >
+                <RotateCcw size={14} />
+                Reset filters
+              </Link>
+            )}
+            <Link
+              href="/dashboard/scheduler/new"
+              className="inline-flex items-center gap-2 rounded-full bg-navy-dark px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-coral"
+            >
+              <Plus size={16} />
+              Schedule a post
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -339,7 +443,7 @@ export default async function SchedulerPage({
             return (
               <div
                 key={post.id}
-                className="bento-card min-w-0 p-5 transition duration-200 hover:border-navy/25 sm:p-6"
+                className="bento-card min-w-0 p-5 transition duration-200 hover:border-navy/25 hover:shadow-[0_10px_28px_rgba(14,15,18,0.05)] sm:p-6"
               >
                 {/* Top Bar: Platform Badge + Campaign Name + Status */}
                 <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -364,7 +468,7 @@ export default async function SchedulerPage({
                         />
                       </Link>
 
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
                         <span className="font-semibold text-navy/80">
                           {platform.label}
                         </span>
@@ -383,23 +487,26 @@ export default async function SchedulerPage({
                     </div>
                   </div>
 
-                  <span
-                    className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold tracking-wider ${st.badge}`}
-                  >
+                  <div className="flex items-center gap-2">
+                    <CopyButton text={post.content} label="Copy text" />
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${st.dot} ${
-                        st.pulse ? "animate-pulse" : ""
-                      }`}
-                    />
-                    {post.status}
-                  </span>
+                      className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold tracking-wider ${st.badge}`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${st.dot} ${
+                          st.pulse ? "animate-pulse" : ""
+                        }`}
+                      />
+                      {post.status}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Post Content Preview */}
                 <div className="min-w-0 rounded-2xl border border-border bg-surface-subtle p-4">
                   <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
-                    {post.content.length > 300
-                      ? `${post.content.slice(0, 300)}...`
+                    {post.content.length > 320
+                      ? `${post.content.slice(0, 320)}...`
                       : post.content}
                   </p>
                 </div>

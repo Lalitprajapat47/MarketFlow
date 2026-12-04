@@ -7,6 +7,8 @@ import {
   Users,
   Calendar,
   Package,
+  IndianRupee,
+  Volume2,
 } from "lucide-react";
 import type { Campaign } from "@prisma/client";
 import { getSession } from "@/lib/session";
@@ -40,7 +42,13 @@ const statusConfig: Record<
   },
 };
 
-export default async function CampaignsPage() {
+export default async function CampaignsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status } = await searchParams;
+  const activeFilter = (status || "ALL").toUpperCase();
   const session = await getSession();
 
   const campaigns = await prisma.campaign.findMany({
@@ -53,6 +61,22 @@ export default async function CampaignsPage() {
     (c) => c.status === "GENERATING" || c.status === "QUEUED"
   ).length;
   const draftCount = campaigns.filter((c) => c.status === "DRAFT").length;
+
+  const filteredCampaigns = campaigns.filter((c) => {
+    if (activeFilter === "READY") return c.status === "READY";
+    if (activeFilter === "ACTIVE") {
+      return c.status === "GENERATING" || c.status === "QUEUED";
+    }
+    if (activeFilter === "DRAFT") return c.status === "DRAFT";
+    return true;
+  });
+
+  const filterTabs = [
+    { key: "ALL", label: "All", count: campaigns.length, dot: "bg-navy" },
+    { key: "READY", label: "Ready", count: readyCount, dot: "bg-teal" },
+    { key: "ACTIVE", label: "In Progress", count: activeCount, dot: "bg-coral" },
+    { key: "DRAFT", label: "Drafts", count: draftCount, dot: "bg-muted-light" },
+  ];
 
   return (
     <div className="w-full min-w-0 space-y-6 pb-8">
@@ -82,25 +106,48 @@ export default async function CampaignsPage() {
         </Link>
       </div>
 
-      {/* Compact Status Summary Strip */}
+      {/* Interactive Status Filter Pills */}
       {campaigns.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3.5 py-1.5 text-xs font-semibold text-navy">
-            <span className="h-2 w-2 rounded-full bg-teal" />
-            Ready: {readyCount}
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3.5 py-1.5 text-xs font-semibold text-navy">
-            <span className="h-2 w-2 rounded-full bg-coral" />
-            In Progress: {activeCount}
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3.5 py-1.5 text-xs font-semibold text-muted">
-            <span className="h-2 w-2 rounded-full bg-muted-light" />
-            Drafts: {draftCount}
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {filterTabs.map((tab) => {
+            const isSelected = activeFilter === tab.key;
+            const href =
+              tab.key === "ALL"
+                ? "/dashboard/campaigns"
+                : `/dashboard/campaigns?status=${tab.key}`;
+
+            return (
+              <Link
+                key={tab.key}
+                href={href}
+                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                  isSelected
+                    ? "border-navy-dark bg-navy-dark text-white shadow-xs"
+                    : "border-border bg-white text-navy hover:border-navy/30 hover:bg-surface-subtle"
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isSelected ? "bg-coral" : tab.dot
+                  }`}
+                />
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                    isSelected
+                      ? "bg-white/15 text-white"
+                      : "bg-surface-subtle text-muted"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       )}
 
-      {/* Empty State */}
+      {/* Empty States */}
       {campaigns.length === 0 ? (
         <div className="bento-card flex flex-col items-center justify-center border-dashed px-6 py-20 text-center">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-coral-soft text-coral">
@@ -123,10 +170,25 @@ export default async function CampaignsPage() {
             Create First Campaign
           </Link>
         </div>
+      ) : filteredCampaigns.length === 0 ? (
+        <div className="bento-card flex flex-col items-center justify-center border-dashed px-6 py-14 text-center">
+          <p className="font-serif text-base font-bold text-navy">
+            No campaigns in this filter
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            Switch back to all campaigns or launch a new product brief.
+          </p>
+          <Link
+            href="/dashboard/campaigns"
+            className="mt-4 rounded-full border border-border bg-white px-4 py-2 text-xs font-semibold text-navy transition hover:bg-surface-subtle"
+          >
+            Show all campaigns
+          </Link>
+        </div>
       ) : (
         /* Campaign Bento Grid */
         <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {campaigns.map((c: Campaign) => {
+          {filteredCampaigns.map((c: Campaign) => {
             const st = statusConfig[c.status] || {
               badge: "bg-surface-subtle text-muted border border-border",
               dot: "bg-muted-light",
@@ -163,7 +225,10 @@ export default async function CampaignsPage() {
                           {c.productName}
                         </h3>
                         <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted">
-                          <Users size={12} className="shrink-0 text-muted-light" />
+                          <Users
+                            size={12}
+                            className="shrink-0 text-muted-light"
+                          />
                           <span className="truncate">
                             {c.audience || "General audience"}
                           </span>
@@ -184,9 +249,23 @@ export default async function CampaignsPage() {
                   </div>
 
                   {/* Description */}
-                  <p className="mb-6 line-clamp-2 min-h-[2.5rem] break-words text-sm leading-relaxed text-muted">
+                  <p className="mb-4 line-clamp-2 min-h-[2.5rem] break-words text-sm leading-relaxed text-muted">
                     {c.description}
                   </p>
+
+                  {/* Quick Metadata Chips */}
+                  <div className="mb-5 flex flex-wrap items-center gap-1.5">
+                    {c.price != null && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-navy">
+                        <IndianRupee size={10} className="text-coral" />
+                        {c.price}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium capitalize text-muted">
+                      <Volume2 size={10} className="text-muted-light" />
+                      {c.tone.toLowerCase()}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Card Footer */}
