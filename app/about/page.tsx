@@ -10,6 +10,7 @@ import {
   Database,
 } from "lucide-react";
 import MarketFlowLogo from "@/components/MarketFlowLogo";
+import { getSession } from "@/lib/session";
 
 const pillars = [
   {
@@ -46,21 +47,26 @@ const architectureStack = [
   {
     layer: "Frontend & UI",
     stack: "Next.js (App Router) · React · Tailwind CSS",
-    detail: "Responsive bento & glassmorphic studio UI with real-time campaign states.",
+    detail:
+      "Responsive bento & glassmorphic studio UI with real-time campaign states.",
   },
   {
     layer: "Data & Persistence",
     stack: "Prisma ORM · PostgreSQL / SQLite",
-    detail: "Stores products, generated campaign assets, channel tokens, and publish schedules.",
+    detail:
+      "Stores products, generated campaign assets, channel tokens, and publish schedules.",
   },
   {
     layer: "AI & Automation Engine",
     stack: "Multimodal AI + Background Queue Worker",
-    detail: "Generates SEO articles, social posts, and marketing banners, then runs timed publishes.",
+    detail:
+      "Generates SEO articles, social posts, and marketing banners, then runs timed publishes.",
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const session = await getSession();
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Floating Pill Navbar */}
@@ -80,6 +86,9 @@ export default function AboutPage() {
             <Link href="/#channels" className="transition hover:text-navy">
               Integrations
             </Link>
+            <Link href="/#pricing" className="transition hover:text-navy">
+              Pricing
+            </Link>
             <Link href="/about" className="font-bold text-coral">
               About
             </Link>
@@ -93,18 +102,28 @@ export default function AboutPage() {
               <ArrowLeft size={13} />
               Home
             </Link>
-            <Link
-              href="/register"
-              className="inline-flex items-center gap-1.5 rounded-full bg-navy-dark px-4 py-2 text-white transition hover:bg-coral"
-            >
-              Get started
-              <ArrowUpRight size={14} />
-            </Link>
+            {session ? (
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-1.5 rounded-full bg-navy-dark px-4 py-2 text-white transition hover:bg-coral"
+              >
+                Open Dashboard
+                <ArrowUpRight size={14} />
+              </Link>
+            ) : (
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-1.5 rounded-full bg-navy-dark px-4 py-2 text-white transition hover:bg-coral"
+              >
+                Get started
+                <ArrowUpRight size={14} />
+              </Link>
+            )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-24 pt-14 sm:px-6 sm:pt-20">
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-14 sm:px-6 sm:pt-20">
         {/* Hero */}
         <section className="mx-auto max-w-3xl text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3.5 py-1.5 text-xs font-semibold text-navy shadow-2xs">
@@ -258,17 +277,27 @@ export default function AboutPage() {
                 See the workflow in action
               </h2>
               <p className="mt-3 text-sm text-white/65">
-                Sign in or create a workspace to test product-to-campaign
-                generation and publishing queues.
+                Jump into your workspace to generate campaigns and manage
+                publishing queues.
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  href="/register"
-                  className="inline-flex items-center gap-2 rounded-full bg-coral px-6 py-3 text-sm font-semibold text-white transition hover:opacity-95"
-                >
-                  Create workspace
-                  <ArrowUpRight size={16} />
-                </Link>
+                {session ? (
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center gap-2 rounded-full bg-coral px-6 py-3 text-sm font-semibold text-white transition hover:opacity-95"
+                  >
+                    Back to Dashboard
+                    <ArrowUpRight size={16} />
+                  </Link>
+                ) : (
+                  <Link
+                    href="/register"
+                    className="inline-flex items-center gap-2 rounded-full bg-coral px-6 py-3 text-sm font-semibold text-white transition hover:opacity-95"
+                  >
+                    Create workspace
+                    <ArrowUpRight size={16} />
+                  </Link>
+                )}
                 <Link
                   href="/"
                   className="rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
@@ -280,6 +309,125 @@ export default function AboutPage() {
           </div>
         </section>
       </main>
+
+      {/* Complete SaaS Footer */}
+      <footer className="border-t border-border bg-white/80 backdrop-blur-sm">
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+            <div className="md:col-span-5">
+              <Link href="/" className="inline-flex items-center">
+                <MarketFlowLogo size={34} showWordmark darkText />
+              </Link>
+              <p className="mt-4 max-w-sm text-xs leading-relaxed text-muted">
+                Autonomous marketing studio that turns a single product input
+                into SEO blogs, studio banners, social copy, and scheduled
+                multi-channel publishing.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-navy">
+                  Product
+                </p>
+                <ul className="mt-3.5 space-y-2.5 text-xs text-muted">
+                  <li>
+                    <Link href="/#workflow" className="transition hover:text-navy">
+                      How it works
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/#preview" className="transition hover:text-navy">
+                      Studio Preview
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/#channels" className="transition hover:text-navy">
+                      Integrations
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/#pricing" className="transition hover:text-navy">
+                      Pricing
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-navy">
+                  Company
+                </p>
+                <ul className="mt-3.5 space-y-2.5 text-xs text-muted">
+                  <li>
+                    <Link href="/about" className="transition hover:text-navy">
+                      About
+                    </Link>
+                  </li>
+                  {session ? (
+                    <li>
+                      <Link
+                        href="/dashboard"
+                        className="transition hover:text-navy"
+                      >
+                        Dashboard
+                      </Link>
+                    </li>
+                  ) : (
+                    <>
+                      <li>
+                        <Link
+                          href="/login"
+                          className="transition hover:text-navy"
+                        >
+                          Log in
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/register"
+                          className="transition hover:text-navy"
+                        >
+                          Create workspace
+                        </Link>
+                      </li>
+                    </>
+                  )}
+                </ul>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-navy">
+                  Workspace
+                </p>
+                <ul className="mt-3.5 space-y-2.5 text-xs text-muted">
+                  <li>
+                    <Link
+                      href="/dashboard/integrations"
+                      className="transition hover:text-navy"
+                    >
+                      Connected Channels
+                    </Link>
+                  </li>
+                  <li>
+                    <span className="text-muted-light">
+                      OAuth &amp; Queue Worker
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-xs text-muted sm:flex-row">
+            <p>© 2026 MarketFlow AI. All rights reserved.</p>
+            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-subtle px-3 py-1 text-[11px] font-medium text-navy">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              All systems operational
+            </span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

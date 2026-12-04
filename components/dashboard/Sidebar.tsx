@@ -10,11 +10,12 @@ import {
   Plug,
   Settings,
   BarChart3,
+  Info,
   Menu,
   X,
-  Sparkles,
   ArrowUpRight,
 } from "lucide-react";
+import MarketFlowLogo from "@/components/MarketFlowLogo";
 
 const links = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -23,6 +24,7 @@ const links = [
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
+  { href: "/about", label: "About", icon: Info },
 ];
 
 export function Sidebar() {
@@ -38,9 +40,7 @@ export function Sidebar() {
           onClick={() => setOpen(false)}
           className="mb-8 flex items-center gap-3 px-2"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-coral text-white shadow-[0_4px_14px_rgba(242,84,45,0.45)]">
-            <Sparkles size={18} strokeWidth={2.2} />
-          </div>
+          <MarketFlowLogo size={36} showWordmark={false} />
           <div className="flex flex-col">
             <span className="text-[15px] font-bold tracking-tight text-white">
               MarketFlow
@@ -115,7 +115,7 @@ export function Sidebar() {
             Launch New Campaign
           </p>
           <p className="mt-0.5 text-xs text-white/75">
-            Blog, posts & banner in 1 click
+            Blog, posts &amp; banner in 1 click
           </p>
         </Link>
 

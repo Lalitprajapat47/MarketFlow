@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import MarketFlowLogo from "@/components/MarketFlowLogo";
+
 import { Plus_Jakarta_Sans, Lora } from "next/font/google";
 import "./globals.css";
 
