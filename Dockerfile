@@ -4,11 +4,13 @@
 # instead of maintaining separate Dockerfiles.
 
 FROM node:22-alpine AS base
+RUN apk add --no-cache openssl
 
 # ---- Dependencies ----
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY prisma ./prisma
 RUN npm ci --legacy-peer-deps
 
 # ---- Build ----
