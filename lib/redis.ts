@@ -1,41 +1,52 @@
+
 import IORedis from "ioredis";
 import { logger } from "./logger";
 
-// Reuse a single Redis connection across hot reloads in development,
-// same pattern as lib/prisma.ts.
+// Reuse one Redis connection across requests and development reloads.
 const globalForRedis = globalThis as unknown as {
-  redis: IORedis | undefined;
+  redis?: IORedis;
 };
 
-function createConnection() {
+function createConnection(): IORedis {
   const url = process.env.REDIS_URL;
+
   if (!url) {
     throw new Error(
-      "REDIS_URL is not set. Add it to .env — a free Redis instance is available at https://upstash.com"
+      "REDIS_URL is not set. Configure your Redis connection."
     );
   }
-  // BullMQ requires this specific option on the connection it's given.
-  const connection = new IORedis(url, { maxRetriesPerRequest: null });
 
-  // Without an 'error' listener ioredis prints a raw stack trace on every
-  // retry. Log one clear line instead, at most every 30 seconds.
+  const connection = new IORedis(url, {
+    maxRetriesPerRequest: null,
+  });
+
   let lastLoggedAt = 0;
+
   connection.on("error", (err) => {
     const now = Date.now();
+
     if (now - lastLoggedAt > 30_000) {
       lastLoggedAt = now;
-      logger.error(
-        "Redis connection error — check REDIS_URL and that the database still exists",
-        { error: err.message }
-      );
+
+      logger.error("Redis connection error", {
+        error: err.message,
+      });
     }
   });
 
   return connection;
 }
 
-export const redisConnection = globalForRedis.redis ?? createConnection();
+// Redis is created only when a runtime operation actually needs it.
+export function getRedisConnection(): IORedis {
+  const existing = globalForRedis.redis;
 
-if (process.env.NODE_ENV !== "production") {
-  globalForRedis.redis = redisConnection;
+  if (existing && existing.status !== "end") {
+    return existing;
+  }
+
+  const connection = createConnection();
+  globalForRedis.redis = connection;
+
+  return connection;
 }

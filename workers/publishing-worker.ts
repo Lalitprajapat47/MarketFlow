@@ -1,3 +1,4 @@
+
 // Standalone worker that publishes scheduled posts when they come due.
 //
 // The database is the source of truth for schedule state.
@@ -13,10 +14,9 @@ import IORedis from "ioredis";
 
 import { prisma } from "../lib/prisma";
 
-import {
-  PUBLISHING_QUEUE_NAME,
-  publishingQueue,
-} from "../lib/queue";
+import { PUBLISHING_QUEUE_NAME } from "../lib/queue-constants";
+import { getPublishingQueue } from "../lib/publishing-queue";
+import { getRedisConnection } from "../lib/redis";
 
 import { publishToLinkedIn } from "../lib/publishing/linkedin";
 import { publishToX } from "../lib/publishing/x";
@@ -25,12 +25,14 @@ import { publishToInstagram } from "../lib/publishing/instagram";
 
 import { logger } from "../lib/logger";
 
+// Redis configuration is required when the worker actually starts.
 const redisUrl = process.env.REDIS_URL;
 
 if (!redisUrl) {
   throw new Error("REDIS_URL is not set.");
 }
 
+// Dedicated connection for the BullMQ Worker.
 const connection = new IORedis(redisUrl, {
   maxRetriesPerRequest: null,
 });
@@ -43,6 +45,10 @@ const RETRY_DELAYS = [
 ];
 
 const STALE_PROCESSING_MS = 15 * 60 * 1000;
+
+// Scheduler queue is initialized only when main() starts.
+// This avoids creating Redis connections during module evaluation.
+let publishingQueue: ReturnType<typeof getPublishingQueue> | undefined;
 
 async function recoverStuckPosts() {
   const staleBefore = new Date(
@@ -315,6 +321,7 @@ async function publishDuePosts() {
   }
 }
 
+// Dedicated Worker connection starts when this worker process starts.
 const worker = new Worker(
   PUBLISHING_QUEUE_NAME,
   async () => {
@@ -339,7 +346,10 @@ worker.on("failed", (job, error) => {
   });
 });
 
+// Initialize the scheduler queue only at runtime.
 async function main() {
+  publishingQueue = getPublishingQueue();
+
   await publishingQueue.upsertJobScheduler(
     "scan-due-posts",
     {
@@ -363,19 +373,72 @@ main().catch((error) => {
   process.exitCode = 1;
 });
 
-async function shutdown() {
-  logger.info("Shutting down publishing worker.");
+// Prevent duplicate shutdown execution.
+let shutdownPromise: Promise<void> | undefined;
 
-  await worker.close();
-  await publishingQueue.close();
-  await connection.quit();
-  await prisma.$disconnect();
+async function shutdown(signal: string) {
+  if (shutdownPromise) {
+    return shutdownPromise;
+  }
+
+  shutdownPromise = (async () => {
+    logger.info("Shutting down publishing worker.", {
+      signal,
+    });
+
+    const failures: string[] = [];
+
+    // Stop accepting new jobs and wait for active processing.
+    try {
+      await worker.close();
+    } catch (error) {
+      failures.push(`Worker close: ${String(error)}`);
+    }
+
+    // Close the scheduler queue.
+    try {
+      await publishingQueue?.close();
+    } catch (error) {
+      failures.push(`Queue close: ${String(error)}`);
+    }
+
+    // Close all remaining connections and the database client.
+    const cleanupTasks: Promise<unknown>[] = [
+      connection.quit(),
+      prisma.$disconnect(),
+    ];
+
+    if (publishingQueue) {
+      cleanupTasks.push(getRedisConnection().quit());
+    }
+
+    const results = await Promise.allSettled(cleanupTasks);
+
+    for (const result of results) {
+      if (result.status === "rejected") {
+        failures.push(String(result.reason));
+      }
+    }
+
+    if (failures.length > 0) {
+      logger.error("Publishing worker shutdown completed with errors", {
+        errors: failures,
+      });
+
+      process.exitCode = 1;
+      return;
+    }
+
+    logger.info("Publishing worker shut down successfully");
+  })();
+
+  return shutdownPromise;
 }
 
 process.once("SIGINT", () => {
-  void shutdown();
+  void shutdown("SIGINT");
 });
 
 process.once("SIGTERM", () => {
-  void shutdown();
+  void shutdown("SIGTERM");
 });

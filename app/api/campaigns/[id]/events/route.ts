@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import IORedis from "ioredis";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { campaignEventsChannel } from "@/lib/queue";
+import { campaignEventsChannel } from "@/lib/queue-constants";
 
 // Server-Sent Events endpoint — the browser opens this once and keeps
 // it open, receiving a message every time the worker publishes progress

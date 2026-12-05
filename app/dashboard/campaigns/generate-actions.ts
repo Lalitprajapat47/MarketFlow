@@ -1,16 +1,17 @@
+
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getCampaignQueue } from "@/lib/queue";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { campaignQueue } from "@/lib/queue";
 
 // This no longer does any AI work itself — it just validates ownership,
 // marks the campaign as QUEUED, and hands the job to BullMQ. The actual
 // generation happens in workers/campaign-worker.ts, running as a
-// separate process. This is what keeps the app responsive even if many
-// campaigns are generating at once (see the synopsis's "Queue-Based
-// Background Processing" section).
+// separate process. This keeps the app responsive even if many
+// campaigns are generating at once.
+
 export async function generateCampaignContent(campaignId: string) {
   const session = await getSession();
   if (!session) throw new Error("Not authenticated");
@@ -18,6 +19,7 @@ export async function generateCampaignContent(campaignId: string) {
   const campaign = await prisma.campaign.findUnique({
     where: { id: campaignId },
   });
+
   if (!campaign || campaign.userId !== session.sub) {
     throw new Error("Campaign not found");
   }
@@ -27,7 +29,8 @@ export async function generateCampaignContent(campaignId: string) {
     data: { status: "QUEUED" },
   });
 
-  await campaignQueue.add("generate", { campaignId });
+  // Create/access the BullMQ queue only when actually needed.
+  await getCampaignQueue().add("generate", { campaignId });
 
   revalidatePath(`/dashboard/campaigns/${campaignId}`);
   revalidatePath("/dashboard/campaigns");
@@ -35,9 +38,8 @@ export async function generateCampaignContent(campaignId: string) {
 }
 
 // Same idea, but only touches the banner image — skips re-writing the
-// blog and social copy, which were probably already fine. Used by the
-// "Regenerate image" button so a flaky image call doesn't burn API
-// quota re-generating text that didn't need it.
+// blog and social copy, which were probably already fine.
+
 export async function regenerateCampaignImage(campaignId: string) {
   const session = await getSession();
   if (!session) throw new Error("Not authenticated");
@@ -45,6 +47,7 @@ export async function regenerateCampaignImage(campaignId: string) {
   const campaign = await prisma.campaign.findUnique({
     where: { id: campaignId },
   });
+
   if (!campaign || campaign.userId !== session.sub) {
     throw new Error("Campaign not found");
   }
@@ -54,7 +57,11 @@ export async function regenerateCampaignImage(campaignId: string) {
     data: { status: "QUEUED" },
   });
 
-  await campaignQueue.add("regenerate-image", { campaignId, imageOnly: true });
+  // Create/access the BullMQ queue only when actually needed.
+  await getCampaignQueue().add("regenerate-image", {
+    campaignId,
+    imageOnly: true,
+  });
 
   revalidatePath(`/dashboard/campaigns/${campaignId}`);
 }

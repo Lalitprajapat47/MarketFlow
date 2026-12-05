@@ -1,11 +1,21 @@
 
 import { Queue } from "bullmq";
-import { redisConnection } from "./redis";
+import { getRedisConnection } from "./redis";
 import { PUBLISHING_QUEUE_NAME } from "./queue-constants";
 
-export const publishingQueue = new Queue(
-  PUBLISHING_QUEUE_NAME,
-  {
-    connection: redisConnection,
+let publishingQueue: Queue | undefined;
+
+export function getPublishingQueue(): Queue {
+  if (publishingQueue) {
+    return publishingQueue;
   }
-);
+
+  publishingQueue = new Queue(
+    PUBLISHING_QUEUE_NAME,
+    {
+      connection: getRedisConnection(),
+    }
+  );
+
+  return publishingQueue;
+}
