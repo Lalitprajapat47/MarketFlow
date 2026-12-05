@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "daemons": {
+    "campaign-worker": {
+      "root": ".",
+      "entrypoint": "Dockerfile",
+      "command": [
+        "npm",
+        "run",
+        "worker"
+      ],
+      "instances": {
+        "bom1": 1
+      }
+    },
+    "publishing-worker": {
+      "root": ".",
+      "entrypoint": "Dockerfile",
+      "command": [
+        "npm",
+        "run",
+        "publisher"
+      ],
+      "instances": {
+        "bom1": 1
+      }
+    }
+  }
+}
