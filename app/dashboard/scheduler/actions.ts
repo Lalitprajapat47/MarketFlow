@@ -6,6 +6,64 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import type { Platform } from "@prisma/client";
 
+
+function parseIndiaDateTimeLocal(value: string): Date {
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+
+  if (!match) {
+    throw new Error("Invalid scheduled date and time.");
+  }
+
+  const [
+    ,
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    second = "0",
+  ] = match;
+
+  const parts = [
+    Number(year),
+    Number(month),
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second),
+  ];
+
+  // Treat the selected wall-clock time as India Standard Time.
+  // IST is UTC+05:30.
+  const wallClock = new Date(
+    Date.UTC(
+      parts[0],
+      parts[1] - 1,
+      parts[2],
+      parts[3],
+      parts[4],
+      parts[5]
+    )
+  );
+
+  // Reject invalid calendar dates and time values.
+  if (
+    wallClock.getUTCFullYear() !== parts[0] ||
+    wallClock.getUTCMonth() !== parts[1] - 1 ||
+    wallClock.getUTCDate() !== parts[2] ||
+    wallClock.getUTCHours() !== parts[3] ||
+    wallClock.getUTCMinutes() !== parts[4] ||
+    wallClock.getUTCSeconds() !== parts[5]
+  ) {
+    throw new Error("Invalid scheduled date and time.");
+  }
+
+  return new Date(wallClock.getTime() - 330 * 60 * 1000);
+}
+
+
+
 export async function schedulePost(formData: FormData) {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -24,7 +82,7 @@ export async function schedulePost(formData: FormData) {
     throw new Error("Campaign not found");
   }
 
-  const scheduledAt = new Date(scheduledAtRaw);
+  const scheduledAt = parseIndiaDateTimeLocal(scheduledAtRaw);
   if (scheduledAt.getTime() <= Date.now()) {
     throw new Error("Pick a time in the future.");
   }

@@ -476,6 +476,7 @@ export default async function SchedulerPage({
                         <span className="inline-flex items-center gap-1">
                           <Clock3 size={12} className="text-muted-light" />
                           {post.scheduledAt.toLocaleString("en-IN", {
+                            timeZone: "Asia/Kolkata",
                             day: "numeric",
                             month: "short",
                             year: "numeric",
