@@ -1,11 +1,13 @@
+
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Produces a minimal, self-contained build in .next/standalone —
-  // what the Dockerfile copies into the final image, instead of
-  // shipping the entire node_modules folder.
-  output: "standalone",
+  // Standalone output is required by our local Docker image.
+  // Vercel uses its own build adapter, so disable standalone there.
+  output: process.env.VERCEL ? undefined : "standalone",
+
   allowedDevOrigins: ["register-statistic-bootie.ngrok-free.dev"],
+
   images: {
     remotePatterns: [
       {
@@ -14,6 +16,7 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+
   async headers() {
     return [
       {
@@ -21,8 +24,14 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
         ],
       },
     ];
