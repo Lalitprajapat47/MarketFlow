@@ -1,0 +1,32 @@
+
+# Lightweight image for Vercel Campaign and Publishing Daemons.
+# No Next.js frontend build is required here.
+
+FROM node:22-alpine
+
+RUN apk add --no-cache openssl
+
+WORKDIR /app
+
+# Install application dependencies and Prisma CLI.
+COPY package.json package-lock.json ./
+COPY prisma ./prisma
+
+# Keep devDependencies during installation because workers use tsx.
+RUN npm ci --legacy-peer-deps
+
+# Copy only the worker runtime code.
+COPY --chown=node:node workers ./workers
+COPY --chown=node:node lib ./lib
+COPY --chown=node:node prisma ./prisma
+COPY --chown=node:node tsconfig.json ./tsconfig.json
+
+# Generate Prisma Client for the worker runtime.
+RUN npx prisma generate
+
+ENV NODE_ENV=production
+
+USER node
+
+# Vercel Daemon commands override this default.
+CMD ["npm", "run", "worker"]
