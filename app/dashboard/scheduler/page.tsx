@@ -88,7 +88,7 @@ type StatusFilter = (typeof filters)[number]["value"];
 type PlatformFilter = (typeof platformFilters)[number]["value"];
 
 type PostWithCampaign = ScheduledPost & {
-  campaign: Campaign;
+  campaign: Pick<Campaign, "id" | "productName">;
 };
 
 function buildSchedulerHref(status: StatusFilter, platform: PlatformFilter) {
@@ -136,33 +136,41 @@ export default async function SchedulerPage({
       : {}),
   };
 
-  const [
-    posts,
-    totalCount,
-    pendingCount,
-    processingCount,
-    publishedCount,
-    failedCount,
-  ] = await Promise.all([
+  // Fetch the post list and all status totals in two database queries.
+  // The previous version ran five separate count queries on every page load.
+  const [posts, statusGroups] = await Promise.all([
     prisma.scheduledPost.findMany({
       where,
-      include: { campaign: true },
+      include: {
+        campaign: {
+          select: {
+            id: true,
+            productName: true,
+          },
+        },
+      },
       orderBy: { scheduledAt: "desc" },
     }),
-    prisma.scheduledPost.count({ where: baseWhere }),
-    prisma.scheduledPost.count({
-      where: { ...baseWhere, status: "PENDING" },
-    }),
-    prisma.scheduledPost.count({
-      where: { ...baseWhere, status: "PROCESSING" },
-    }),
-    prisma.scheduledPost.count({
-      where: { ...baseWhere, status: "PUBLISHED" },
-    }),
-    prisma.scheduledPost.count({
-      where: { ...baseWhere, status: "FAILED" },
+    prisma.scheduledPost.groupBy({
+      by: ["status"],
+      where: baseWhere,
+      _count: {
+        _all: true,
+      },
     }),
   ]);
+
+  const countFor = (status: ScheduledPost["status"]) =>
+    statusGroups.find((item) => item.status === status)?._count._all ?? 0;
+
+  const totalCount = statusGroups.reduce(
+    (total, item) => total + item._count._all,
+    0
+  );
+  const pendingCount = countFor("PENDING");
+  const processingCount = countFor("PROCESSING");
+  const publishedCount = countFor("PUBLISHED");
+  const failedCount = countFor("FAILED");
 
   const counts: Record<string, number> = {
     ALL: totalCount,

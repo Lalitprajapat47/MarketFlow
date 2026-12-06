@@ -53,3 +53,17 @@ body {
 .bg-flame-mesh {
   background: radial-gradient(circle at 85% 15%, #ff8a5b 0%, #f2542d 42%, #181414 100%);
 }
+
+
+@layer base {
+  button:not(:disabled),
+  a[href],
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}

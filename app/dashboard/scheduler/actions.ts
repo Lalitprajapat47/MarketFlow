@@ -6,7 +6,6 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import type { Platform } from "@prisma/client";
 
-
 function parseIndiaDateTimeLocal(value: string): Date {
   const match =
     /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
@@ -15,15 +14,7 @@ function parseIndiaDateTimeLocal(value: string): Date {
     throw new Error("Invalid scheduled date and time.");
   }
 
-  const [
-    ,
-    year,
-    month,
-    day,
-    hour,
-    minute,
-    second = "0",
-  ] = match;
+  const [, year, month, day, hour, minute, second = "0"] = match;
 
   const parts = [
     Number(year),
@@ -34,8 +25,7 @@ function parseIndiaDateTimeLocal(value: string): Date {
     Number(second),
   ];
 
-  // Treat the selected wall-clock time as India Standard Time.
-  // IST is UTC+05:30.
+  // Treat the selected wall-clock time as India Standard Time (UTC+05:30).
   const wallClock = new Date(
     Date.UTC(
       parts[0],
@@ -62,10 +52,18 @@ function parseIndiaDateTimeLocal(value: string): Date {
   return new Date(wallClock.getTime() - 330 * 60 * 1000);
 }
 
-
-
 export async function schedulePost(formData: FormData) {
+  // Keep this timer inside the action so every submission gets its own timing.
+  const startedAt = Date.now();
+  const logTime = (step: string) => {
+    console.log(`[SchedulePost] ${step}: ${Date.now() - startedAt}ms`);
+  };
+
+  logTime("Started");
+
   const session = await getSession();
+  logTime("Session loaded");
+
   if (!session) redirect("/login");
 
   const campaignId = formData.get("campaignId") as string;
@@ -77,7 +75,11 @@ export async function schedulePost(formData: FormData) {
     throw new Error("All fields are required.");
   }
 
-  const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
+  const campaign = await prisma.campaign.findUnique({
+    where: { id: campaignId },
+  });
+  logTime("Campaign lookup completed");
+
   if (!campaign || campaign.userId !== session.sub) {
     throw new Error("Campaign not found");
   }
@@ -88,10 +90,19 @@ export async function schedulePost(formData: FormData) {
   }
 
   await prisma.scheduledPost.create({
-    data: { campaignId, platform, content, scheduledAt, status: "PENDING" },
+    data: {
+      campaignId,
+      platform,
+      content,
+      scheduledAt,
+      status: "PENDING",
+    },
   });
+  logTime("Post created");
 
   revalidatePath("/dashboard/scheduler");
+  logTime("Revalidation completed");
+
   redirect("/dashboard/scheduler");
 }
 
@@ -103,6 +114,7 @@ export async function cancelScheduledPost(postId: string) {
     where: { id: postId },
     include: { campaign: true },
   });
+
   if (!post || post.campaign.userId !== session.sub) {
     throw new Error("Not found");
   }

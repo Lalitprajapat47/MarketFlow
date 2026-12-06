@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo, useState } from "react";
@@ -74,10 +73,7 @@ export function ScheduleForm({
     setCampaignId(nextCampaignId);
     setPlatform(nextPlatform);
 
-    const campaign = campaigns.find(
-      (item) => item.id === nextCampaignId
-    );
-
+    const campaign = campaigns.find((item) => item.id === nextCampaignId);
     setContent(defaultContentFor(campaign, nextPlatform));
     setError(null);
   }
@@ -91,8 +87,7 @@ export function ScheduleForm({
     try {
       await schedulePost(formData);
     } catch (err) {
-      // Next.js redirect() uses a special thrown error.
-      // Allow redirects to propagate instead of displaying them as failures.
+      // Next.js redirect() uses a special thrown error. Let it propagate.
       if (
         err &&
         typeof err === "object" &&
@@ -116,19 +111,14 @@ export function ScheduleForm({
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-coral-soft text-coral">
           <FileText size={24} />
         </div>
-
-        <h3 className="mb-2 font-semibold text-navy">
-          No campaigns available
-        </h3>
-
+        <h3 className="mb-2 font-semibold text-navy">No campaigns available</h3>
         <p className="mb-5 max-w-sm text-sm leading-relaxed text-muted">
-          Generate content for a campaign first. Your campaigns will appear
-          here when they are ready for scheduling.
+          Generate content for a campaign first. Your campaigns will appear here
+          when they are ready for scheduling.
         </p>
-
         <Link
           href="/dashboard/campaigns"
-          className="rounded-xl bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-dark"
+          className="cursor-pointer rounded-xl bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-dark"
         >
           View campaigns
         </Link>
@@ -142,18 +132,13 @@ export function ScheduleForm({
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-soft text-teal">
           <Globe size={24} />
         </div>
-
-        <h3 className="mb-2 font-semibold text-navy">
-          No platforms connected
-        </h3>
-
+        <h3 className="mb-2 font-semibold text-navy">No platforms connected</h3>
         <p className="mb-5 max-w-sm text-sm leading-relaxed text-muted">
           Connect at least one social account before scheduling your posts.
         </p>
-
         <Link
           href="/dashboard/integrations"
-          className="rounded-xl bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-dark"
+          className="cursor-pointer rounded-xl bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-dark"
         >
           Go to integrations
         </Link>
@@ -163,20 +148,16 @@ export function ScheduleForm({
 
   return (
     <form action={handleSubmit} className="min-w-0 space-y-6">
-      {/* Campaign */}
       <div>
         <label htmlFor="campaignId" className={labelClass}>
           Select campaign
         </label>
-
         <select
           id="campaignId"
           name="campaignId"
           required
           value={campaignId}
-          onChange={(event) =>
-            updateSelection(event.target.value, platform)
-          }
+          onChange={(event) => updateSelection(event.target.value, platform)}
           className={inputClass}
         >
           {campaigns.map((campaign) => (
@@ -185,26 +166,21 @@ export function ScheduleForm({
             </option>
           ))}
         </select>
-
         <p className="mt-1.5 text-xs text-muted-light">
           Choose the campaign whose generated content you want to publish.
         </p>
       </div>
 
-      {/* Platform */}
       <div>
         <label htmlFor="platform" className={labelClass}>
           Publishing platform
         </label>
-
         <select
           id="platform"
           name="platform"
           required
           value={platform}
-          onChange={(event) =>
-            updateSelection(campaignId, event.target.value)
-          }
+          onChange={(event) => updateSelection(campaignId, event.target.value)}
           className={inputClass}
         >
           {connectedPlatforms.map((item) => (
@@ -213,24 +189,20 @@ export function ScheduleForm({
             </option>
           ))}
         </select>
-
         <p className="mt-1.5 text-xs text-muted-light">
           Only your connected platforms are available.
         </p>
       </div>
 
-      {/* Content */}
       <div>
         <div className="mb-2 flex items-center justify-between gap-3">
           <label htmlFor="content" className={labelClass}>
             Post content
           </label>
-
           <span className="shrink-0 text-xs text-muted-light">
             {content.length} characters
           </span>
         </div>
-
         <textarea
           id="content"
           name="content"
@@ -241,7 +213,6 @@ export function ScheduleForm({
           className={`${inputClass} resize-y leading-relaxed`}
           placeholder="Your generated content will appear here..."
         />
-
         <p className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-muted-light">
           <Sparkles size={13} className="mt-0.5 shrink-0 text-coral" />
           <span>
@@ -251,18 +222,16 @@ export function ScheduleForm({
               : platform === "INSTAGRAM"
                 ? "Instagram caption"
                 : "social"}{" "}
-            content for {selectedCampaign?.productName}. You can edit it
-            before scheduling.
+            content for {selectedCampaign?.productName}. You can edit it before
+            scheduling.
           </span>
         </p>
       </div>
 
-      {/* Schedule Date */}
       <div>
         <label htmlFor="scheduledAt" className={labelClass}>
           Publish date and time
         </label>
-
         <input
           id="scheduledAt"
           name="scheduledAt"
@@ -270,13 +239,11 @@ export function ScheduleForm({
           required
           className={inputClass}
         />
-
         <p className="mt-1.5 text-xs text-muted-light">
           Select when you want this post to be published.
         </p>
       </div>
 
-      {/* Error */}
       {error && (
         <div
           role="alert"
@@ -289,12 +256,11 @@ export function ScheduleForm({
         </div>
       )}
 
-      {/* Submit */}
       <div className="border-t border-border pt-5">
         <button
           type="submit"
           disabled={isSubmitting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-coral px-5 py-3.5 text-sm font-semibold text-white transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-coral px-5 py-3.5 text-sm font-semibold text-white transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting ? (
             <>
@@ -308,7 +274,6 @@ export function ScheduleForm({
             </>
           )}
         </button>
-
         <p className="mt-3 text-center text-xs text-muted-light">
           Your post will be published automatically at the selected time.
         </p>
