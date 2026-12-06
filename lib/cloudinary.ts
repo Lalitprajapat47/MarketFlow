@@ -1,8 +1,10 @@
-// Server-side upload of AI-generated images to Cloudinary.
-// Reuses the same unsigned upload preset set up in Phase 2 for
-// browser uploads — Cloudinary's unsigned upload endpoint also
-// accepts a base64 data URI as the `file` field, so no extra
-// server-only API secret is needed here.
+
+import { request } from "node:https";
+import { randomUUID } from "node:crypto";
+
+// Server-side Cloudinary upload using native HTTPS.
+// Uses IPv4 explicitly because native HTTPS connectivity was verified
+// while Node's built-in fetch was timing out in the Docker container.
 
 export async function uploadBase64Image(
   base64: string,
@@ -13,24 +15,111 @@ export async function uploadBase64Image(
 
   if (!cloudName || !uploadPreset) {
     throw new Error(
-      "Cloudinary isn't configured — add NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET to .env"
+      "Cloudinary isn't configured. Check CLOUDINARY cloud name and upload preset."
     );
   }
 
-  const formData = new FormData();
-  formData.append("file", `data:${mimeType};base64,${base64}`);
-  formData.append("upload_preset", uploadPreset);
-  formData.append("folder", "marketflow-ai/generated");
+  const boundary = `----MarketFlow${randomUUID().replace(/-/g, "")}`;
 
-  const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    { method: "POST", body: formData }
+  const fields: Array<[string, string]> = [
+    ["file", `data:${mimeType};base64,${base64}`],
+    ["upload_preset", uploadPreset],
+    ["folder", "marketflow-ai/generated"],
+  ];
+
+  const parts = fields.map(([name, value]) =>
+    Buffer.from(
+      `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="${name}"\r\n\r\n` +
+      `${value}\r\n`
+    )
   );
 
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data?.error?.message || "Cloudinary upload failed");
-  }
+  const closing = Buffer.from(`--${boundary}--\r\n`);
+  const body = Buffer.concat([...parts, closing]);
 
-  return data.secure_url as string;
+  const path =
+    `/v1_1/${encodeURIComponent(cloudName)}/image/upload`;
+
+  return new Promise<string>((resolve, reject) => {
+    const req = request(
+      {
+        hostname: "api.cloudinary.com",
+        path,
+        method: "POST",
+        family: 4,
+        headers: {
+          "Content-Type": `multipart/form-data; boundary=${boundary}`,
+          "Content-Length": body.length,
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+
+        res.on("data", (chunk: Buffer | string) => {
+          chunks.push(
+            Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+          );
+        });
+
+        res.on("end", () => {
+          const responseText = Buffer.concat(chunks).toString("utf8");
+          const status = res.statusCode ?? 0;
+
+          let data: {
+            secure_url?: string;
+            error?: { message?: string };
+          };
+
+          try {
+            data = JSON.parse(responseText);
+          } catch {
+            reject(
+              new Error(
+                `Cloudinary returned an invalid response (${status}): ${responseText.slice(0, 300)}`
+              )
+            );
+            return;
+          }
+
+          if (status < 200 || status >= 300) {
+            reject(
+              new Error(
+                data.error?.message ||
+                `Cloudinary upload failed (${status})`
+              )
+            );
+            return;
+          }
+
+          if (!data.secure_url) {
+            reject(
+              new Error("Cloudinary upload succeeded without a secure URL.")
+            );
+            return;
+          }
+
+          resolve(data.secure_url);
+        });
+
+        res.on("error", reject);
+      }
+    );
+
+    req.setTimeout(30000, () => {
+      req.destroy(
+        new Error("Cloudinary upload timed out after 30 seconds.")
+      );
+    });
+
+    req.on("error", (error) => {
+      reject(
+        new Error(
+          `Cloudinary HTTPS upload failed: ${error.message}`
+        )
+      );
+    });
+
+    req.end(body);
+  });
 }

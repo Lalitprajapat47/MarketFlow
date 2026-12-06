@@ -13,13 +13,22 @@ COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci --legacy-peer-deps
 
+
 # ---- Build ----
 FROM base AS builder
 WORKDIR /app
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+
 RUN npx prisma generate
+
+# Public Cloudinary configuration required at Next.js build time
+ARG NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+ARG NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+
 RUN npm run build
+
 
 # ---- Production image ----
 FROM base AS runner
