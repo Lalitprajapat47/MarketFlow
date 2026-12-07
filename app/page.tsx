@@ -153,12 +153,13 @@ export default async function Home() {
       <main className="mx-auto max-w-6xl px-4 pb-20 pt-14 sm:px-6 sm:pt-20">
         {/* Hero Section */}
         <section className="mx-auto max-w-3xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3.5 py-1.5 text-xs font-semibold text-navy shadow-2xs">
-            <span className="flex h-2 w-2 rounded-full bg-coral" />
-            Autonomous Marketing Studio · v2.0
+          <div className="inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-muted">
+            <span className="h-px w-6 bg-border" />
+            <span>Campaign Automation Studio</span>
+            <span className="h-px w-6 bg-border" />
           </div>
 
-          <h1 className="mt-6 font-serif text-4xl font-bold leading-[1.1] tracking-tight text-navy sm:text-6xl">
+          <h1 className="mt-5 font-serif text-4xl font-bold leading-[1.1] tracking-tight text-navy sm:text-6xl">
             One product input.
             <br />
             <span className="text-coral">A complete campaign.</span>
@@ -258,8 +259,7 @@ export default async function Home() {
                     <span className="text-xs font-semibold text-white/70">
                       Auto-Publisher
                     </span>
-                    <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
                       Queue Active
                     </span>
                   </div>
@@ -613,10 +613,9 @@ export default async function Home() {
 
           <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-xs text-muted sm:flex-row">
             <p>© 2026 MarketFlow AI. All rights reserved.</p>
-            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-subtle px-3 py-1 text-[11px] font-medium text-navy">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              All systems operational
-            </span>
+            <p className="font-mono text-[11px] text-muted-light">
+              WordPress · LinkedIn · X · Instagram
+            </p>
           </div>
         </div>
       </footer>
