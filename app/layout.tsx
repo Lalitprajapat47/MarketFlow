@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { GlobalFeedback } from "@/components/GlobalFeedback";
 
 import { Plus_Jakarta_Sans, Lora } from "next/font/google";
 import "./globals.css";
@@ -46,6 +47,7 @@ export default function RootLayout({
       className={`${plusJakarta.variable} ${bricolage.variable} ${instrumentSerif.variable} ${lora.variable} h-full`}
     >
       <body className="min-h-full bg-background font-sans text-foreground antialiased selection:bg-coral/20 selection:text-coral">
+        <GlobalFeedback />
         {children}
       </body>
     </html>
