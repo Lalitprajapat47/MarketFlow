@@ -195,7 +195,7 @@ export function ScheduleForm({
             </p>
             <p className="mt-0.5 text-xs text-muted">
               Saving your post and preparing the publishing queue. Please
-              don't close this page.
+              don&apos;t close this page.
             </p>
           </div>
         </div>
