@@ -1,16 +1,15 @@
 import Link from "next/link";
+import { LuxuryPricing } from "@/components/landing/LuxuryPricing";
+import { LuxuryCtaBanner } from "@/components/landing/LuxuryCtaBanner";
 import {
   FileText,
   Share2,
   CalendarClock,
   ArrowUpRight,
-  CheckCircle2,
-  Layers,
-  Zap,
-  Globe,
-  Check,
 } from "lucide-react";
 import MarketFlowLogo from "@/components/MarketFlowLogo";
+import { AnimatedHero } from "@/components/landing/AnimatedHero";
+import { AnimatedBentoPreview } from "@/components/landing/AnimatedBentoPreview";
 import { getSession } from "@/lib/session";
 
 const steps = [
@@ -37,58 +36,6 @@ const steps = [
   },
 ];
 
-const channels = ["Instagram", "LinkedIn", "X (Twitter)", "WordPress"];
-
-const plans = [
-  {
-    name: "Starter",
-    price: "₹0",
-    period: "/ forever",
-    description:
-      "Ideal for testing product briefs and generating sample multi-channel assets.",
-    highlighted: false,
-    ctaLabel: "Start Free",
-    ctaHref: "/register",
-    features: [
-      "Up to 5 campaigns / month",
-      "SEO blog + social copy drafts",
-      "1:1 studio banner previews",
-      "Manual publish export",
-    ],
-  },
-  {
-    name: "Pro Studio",
-    price: "₹999",
-    period: "/ month",
-    description:
-      "Built for founders and creators shipping consistent launches every week.",
-    highlighted: true,
-    ctaLabel: "Launch Pro Studio",
-    ctaHref: "/register",
-    features: [
-      "Unlimited product campaigns",
-      "Background queue scheduler",
-      "Direct OAuth for WordPress, LinkedIn, IG & X",
-      "Priority multimodal generation",
-    ],
-  },
-  {
-    name: "Team",
-    price: "₹2,499",
-    period: "/ month",
-    description:
-      "Shared workspace for lean marketing teams managing multiple product lines.",
-    highlighted: false,
-    ctaLabel: "Get Team Access",
-    ctaHref: "/register",
-    features: [
-      "Multiple product workspaces",
-      "Team campaign calendar & queues",
-      "Custom brand tone presets",
-      "Dedicated queue logs & status",
-    ],
-  },
-];
 
 export default async function Home() {
   const session = await getSession();
@@ -151,158 +98,8 @@ export default async function Home() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pb-20 pt-14 sm:px-6 sm:pt-20">
-        {/* Hero Section */}
-        <section className="mx-auto max-w-3xl text-center">
-          <div className="inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-muted">
-            <span className="h-px w-6 bg-border" />
-            <span>Campaign Automation Studio</span>
-            <span className="h-px w-6 bg-border" />
-          </div>
-
-          <h1 className="mt-5 font-serif text-4xl font-bold leading-[1.1] tracking-tight text-navy sm:text-6xl">
-            One product input.
-            <br />
-            <span className="text-coral">A complete campaign.</span>
-          </h1>
-
-          <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
-            MarketFlow AI turns your product details into an SEO blog, social
-            posts, and a custom marketing banner — then schedules and publishes
-            them across your channels automatically.
-          </p>
-
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            {session ? (
-              <>
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-2 rounded-full bg-navy-dark px-7 py-3.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(14,15,18,0.16)] transition hover:-translate-y-0.5 hover:bg-coral"
-                >
-                  Go to Dashboard
-                  <ArrowUpRight size={16} />
-                </Link>
-                <Link
-                  href="/dashboard/campaigns/new"
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-7 py-3.5 text-sm font-semibold text-navy transition hover:border-navy/30 hover:bg-surface-subtle"
-                >
-                  + New Campaign
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/register"
-                  className="inline-flex items-center gap-2 rounded-full bg-navy-dark px-7 py-3.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(14,15,18,0.16)] transition hover:-translate-y-0.5 hover:bg-coral"
-                >
-                  Create your first campaign
-                  <ArrowUpRight size={16} />
-                </Link>
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-7 py-3.5 text-sm font-semibold text-navy transition hover:border-navy/30 hover:bg-surface-subtle"
-                >
-                  Sign in to Studio
-                </Link>
-              </>
-            )}
-          </div>
-        </section>
-
-        {/* Bento Studio Preview Mockup */}
-        <section id="preview" className="mt-16">
-          <div className="rounded-[28px] border border-border bg-white/70 p-3 shadow-[0_20px_60px_rgba(14,15,18,0.06)] backdrop-blur-sm sm:p-4">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="bg-flame-mesh flex flex-col justify-between rounded-[22px] p-6 text-white lg:col-span-5">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-semibold backdrop-blur-sm">
-                    Live AI Engine
-                  </span>
-                  <Zap size={18} className="text-white/90" />
-                </div>
-                <div className="mt-10">
-                  <p className="text-xs font-medium text-white/80">
-                    Generated in one click
-                  </p>
-                  <h2 className="mt-1 font-serif text-3xl font-bold leading-tight">
-                    Blog + Socials + Studio Banner
-                  </h2>
-                  <p className="mt-2 text-xs leading-relaxed text-white/80">
-                    Background removal, composite banners, and platform-specific
-                    copy orchestrated automatically.
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
-                <div className="bento-card flex flex-col justify-between p-5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy text-white">
-                      <Layers size={17} />
-                    </div>
-                    <span className="rounded-full bg-teal-soft px-2.5 py-0.5 text-[11px] font-semibold text-teal">
-                      Ready
-                    </span>
-                  </div>
-                  <div className="mt-6">
-                    <p className="text-sm font-bold text-navy">
-                      Multi-Format Assets
-                    </p>
-                    <p className="mt-1 text-xs text-muted">
-                      Long-form SEO articles, LinkedIn threads, X posts, and
-                      Instagram captions synced to one product.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col justify-between rounded-[24px] bg-navy-dark p-5 text-white">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white/70">
-                      Auto-Publisher
-                    </span>
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-                      Queue Active
-                    </span>
-                  </div>
-                  <div className="mt-5 space-y-2.5">
-                    {[
-                      "SEO Blog → WordPress",
-                      "Launch Post → LinkedIn",
-                      "Banner Story → Instagram",
-                    ].map((item) => (
-                      <div
-                        key={item}
-                        className="flex items-center justify-between rounded-xl bg-white/[0.06] px-3 py-2 text-xs"
-                      >
-                        <span className="text-white/90">{item}</span>
-                        <CheckCircle2 size={14} className="text-coral" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div
-                  id="channels"
-                  className="bento-card flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:col-span-2"
-                >
-                  <div className="flex items-center gap-2 text-xs font-semibold text-navy">
-                    <Globe size={15} className="text-coral" />
-                    Direct OAuth Publishing
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {channels.map((ch) => (
-                      <span
-                        key={ch}
-                        className="rounded-full border border-border bg-surface-subtle px-3 py-1 text-[11px] font-semibold text-muted"
-                      >
-                        {ch}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        <AnimatedHero isLoggedIn={Boolean(session)} />
+        <AnimatedBentoPreview />
 
         {/* 3-Step Workflow Section */}
         <section id="workflow" className="mt-24">
@@ -354,152 +151,8 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Pricing Section */}
-        <section id="pricing" className="mt-24">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-bold uppercase tracking-widest text-coral">
-              Pricing
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-bold text-navy sm:text-4xl">
-              Simple plans for solo builders &amp; teams
-            </h2>
-            <p className="mt-3 text-sm text-muted sm:text-base">
-              Start free with core campaign generation, then upgrade when you
-              automate scheduled multi-channel publishing.
-            </p>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {plans.map((plan) => (
-              <div
-                key={plan.name}
-                className={`flex flex-col justify-between rounded-[24px] p-6 sm:p-7 ${
-                  plan.highlighted
-                    ? "bg-navy-dark text-white ring-2 ring-coral shadow-[0_20px_50px_rgba(14,15,18,0.2)]"
-                    : "bento-card"
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <h3
-                      className={`text-base font-bold ${
-                        plan.highlighted ? "text-white" : "text-navy"
-                      }`}
-                    >
-                      {plan.name}
-                    </h3>
-                    {plan.highlighted && (
-                      <span className="rounded-full bg-coral/20 px-2.5 py-0.5 text-[10px] font-semibold text-coral">
-                        Most Popular
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-4 flex items-baseline gap-1.5">
-                    <span
-                      className={`font-serif text-4xl font-bold ${
-                        plan.highlighted ? "text-white" : "text-navy"
-                      }`}
-                    >
-                      {plan.price}
-                    </span>
-                    <span
-                      className={`text-xs ${
-                        plan.highlighted ? "text-white/60" : "text-muted"
-                      }`}
-                    >
-                      {plan.period}
-                    </span>
-                  </div>
-
-                  <p
-                    className={`mt-3 text-xs leading-relaxed ${
-                      plan.highlighted ? "text-white/70" : "text-muted"
-                    }`}
-                  >
-                    {plan.description}
-                  </p>
-
-                  <ul
-                    className={`mt-6 space-y-2.5 border-t pt-5 text-xs ${
-                      plan.highlighted
-                        ? "border-white/10 text-white/85"
-                        : "border-border text-navy/85"
-                    }`}
-                  >
-                    {plan.features.map((feat) => (
-                      <li key={feat} className="flex items-center gap-2">
-                        <Check
-                          size={14}
-                          className="shrink-0 text-coral"
-                          strokeWidth={2.5}
-                        />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <Link
-                  href={session ? "/dashboard" : plan.ctaHref}
-                  className={`mt-7 inline-flex w-full items-center justify-center gap-1.5 rounded-full px-5 py-3 text-xs font-semibold transition ${
-                    plan.highlighted
-                      ? "bg-coral text-white shadow-[0_8px_20px_rgba(242,84,45,0.35)] hover:opacity-95"
-                      : "border border-border bg-white text-navy hover:border-navy/30 hover:bg-surface-subtle"
-                  }`}
-                >
-                  {session ? "Open in Studio" : plan.ctaLabel}
-                  <ArrowUpRight size={14} />
-                </Link>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Bottom Obsidian CTA Banner */}
-        <section className="mt-24">
-          <div className="relative overflow-hidden rounded-[28px] bg-navy-dark px-6 py-12 text-center text-white shadow-[0_20px_50px_rgba(14,15,18,0.18)] sm:px-12 sm:py-16">
-            <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-coral/25 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-coral/15 blur-3xl" />
-
-            <div className="relative mx-auto max-w-xl">
-              <h2 className="font-serif text-3xl font-bold sm:text-4xl">
-                Ready to automate your next launch?
-              </h2>
-              <p className="mt-3 text-sm text-white/65 sm:text-base">
-                Create your workspace and generate a complete multi-channel
-                campaign in under a minute.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                {session ? (
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex items-center gap-2 rounded-full bg-coral px-7 py-3 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(242,84,45,0.4)] transition hover:opacity-95"
-                  >
-                    Open Dashboard
-                    <ArrowUpRight size={16} />
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      href="/register"
-                      className="inline-flex items-center gap-2 rounded-full bg-coral px-7 py-3 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(242,84,45,0.4)] transition hover:opacity-95"
-                    >
-                      Launch Studio Free
-                      <ArrowUpRight size={16} />
-                    </Link>
-                    <Link
-                      href="/login"
-                      className="rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
-                    >
-                      Log in
-                    </Link>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
+        <LuxuryPricing isLoggedIn={Boolean(session)} />
+        <LuxuryCtaBanner isLoggedIn={Boolean(session)} />
       </main>
 
       {/* Complete SaaS Footer */}
@@ -613,9 +266,27 @@ export default async function Home() {
 
           <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-xs text-muted sm:flex-row">
             <p>© 2026 MarketFlow AI. All rights reserved.</p>
-            <p className="font-mono text-[11px] text-muted-light">
-              WordPress · LinkedIn · X · Instagram
-            </p>
+            <div className="flex items-center gap-3 font-mono text-[11px] text-muted-light">
+              <a
+                href="https://www.linkedin.com/in/lalit-prajapat-019033206/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition hover:text-navy"
+              >
+                LinkedIn
+              </a>
+              <span aria-hidden="true">·</span>
+              <span className="cursor-default">X</span>
+              <span aria-hidden="true">·</span>
+              <a
+                href="https://www.instagram.com/_lalitprajapat47_/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition hover:text-navy"
+              >
+                Instagram
+              </a>
+            </div>
           </div>
         </div>
       </footer>
