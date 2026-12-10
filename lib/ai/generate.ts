@@ -1,4 +1,9 @@
-import { generateJSON as geminiGenerateJSON, generateImage as geminiGenerateImage, editImage as geminiEditImage, type GeneratedImage } from "./gemini";
+import {
+  generateJSON as geminiGenerateJSON,
+  generateImage as geminiGenerateImage,
+  editImage as geminiEditImage,
+  type GeneratedImage,
+} from "./gemini";
 import { generateJSON as nvidiaGenerateJSON } from "./nvidia";
 import { generateImagePollinations } from "./pollinations";
 import { generateImageCloudflare } from "./cloudflare";
@@ -7,10 +12,6 @@ import { removeBackground } from "./background-removal";
 import { compositeBanner } from "./composite-banner";
 import type { Campaign } from "@prisma/client";
 
-// Which provider handles TEXT generation (product analysis, blog, social
-// copy) is controlled by AI_TEXT_PROVIDER in .env — "gemini" (default)
-// or "nvidia". Image generation always uses Gemini's image model, since
-// Nemotron doesn't generate images.
 function generateStructured<T>(
   prompt: string,
   schema: Record<string, unknown>
@@ -23,8 +24,6 @@ function generateStructured<T>(
 
 // ------------------------------------------------------------
 // Step 1: Product Analysis
-// Every later step is built on top of this, so the blog and
-// social copy all stay consistent with the same positioning.
 // ------------------------------------------------------------
 
 export type ProductAnalysis = {
@@ -83,10 +82,12 @@ Return valid JSON only.
   return {
     targetAudience: result.targetAudience || "General audience",
     sellingPoints: Array.isArray(result.sellingPoints)
-      ? result.sellingPoints.filter(
-        (point): point is string =>
-          typeof point === "string" && point.trim().length > 0
-      ).slice(0, 5)
+      ? result.sellingPoints
+          .filter(
+            (point): point is string =>
+              typeof point === "string" && point.trim().length > 0
+          )
+          .slice(0, 5)
       : [],
     toneGuidance: result.toneGuidance || "Clear and professional",
   };
@@ -111,7 +112,6 @@ const blogSchema = {
   },
   required: ["seoTitle", "metaDescription", "blogMarkdown"],
 };
-
 
 export async function generateBlog(
   campaign: Campaign,
@@ -163,10 +163,7 @@ Return exactly this JSON:
 Return valid JSON only.
 `;
 
-  const result = await generateStructured<BlogContent>(
-    prompt,
-    blogSchema
-  );
+  const result = await generateStructured<BlogContent>(prompt, blogSchema);
 
   if (
     !result.seoTitle?.trim() ||
@@ -182,7 +179,6 @@ Return valid JSON only.
     blogMarkdown: result.blogMarkdown.trim(),
   };
 }
-
 
 // ------------------------------------------------------------
 // Step 3: Social post generation
@@ -205,7 +201,6 @@ const socialSchema = {
   },
   required: ["xPost", "linkedinPost", "instagramCaption", "hashtags"],
 };
-
 
 export async function generateSocial(
   campaign: Campaign,
@@ -262,10 +257,7 @@ Return exactly:
 Return valid JSON only.
 `;
 
-  const result = await generateStructured<SocialContent>(
-    prompt,
-    socialSchema
-  );
+  const result = await generateStructured<SocialContent>(prompt, socialSchema);
 
   if (
     !result.xPost?.trim() ||
@@ -277,13 +269,13 @@ Return valid JSON only.
 
   const hashtags = Array.isArray(result.hashtags)
     ? Array.from(
-      new Set(
-        result.hashtags
-          .filter((tag): tag is string => typeof tag === "string")
-          .map((tag) => tag.trim().replace(/^#+/, "").replace(/\s+/g, ""))
-          .filter(Boolean)
-      )
-    ).slice(0, 8)
+        new Set(
+          result.hashtags
+            .filter((tag): tag is string => typeof tag === "string")
+            .map((tag) => tag.trim().replace(/^#+/, "").replace(/\s+/g, ""))
+            .filter(Boolean)
+        )
+      ).slice(0, 8)
     : [];
 
   const hashtagText = hashtags.map((tag) => `#${tag}`).join(" ");
@@ -311,15 +303,13 @@ Return valid JSON only.
   };
 }
 
-
 // ------------------------------------------------------------
 // Step 4: Marketing banner image
-// Always uses Gemini's image model regardless of AI_TEXT_PROVIDER —
-// runs in parallel with the blog/social steps, all downstream of the
-// same product analysis.
 // ------------------------------------------------------------
 
-async function fetchAsBase64(url: string): Promise<{ base64: string; mimeType: string }> {
+async function fetchAsBase64(
+  url: string
+): Promise<{ base64: string; mimeType: string }> {
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Failed to fetch uploaded product image (${res.status})`);
@@ -328,6 +318,11 @@ async function fetchAsBase64(url: string): Promise<{ base64: string; mimeType: s
   const base64 = Buffer.from(arrayBuffer).toString("base64");
   const mimeType = res.headers.get("content-type") || "image/jpeg";
   return { base64, mimeType };
+}
+
+function isQuotaOrRateLimitError(err: unknown): boolean {
+  const text = err instanceof Error ? err.message : String(err);
+  return /\b429\b|quota|rate.?limit|resource.?exhausted/i.test(text);
 }
 
 const DRAMATIC_EDIT_PROMPT = `Transform this exact product photo into a premium, dramatic advertisement-quality marketing banner — the kind of image used in high-end tech/product ad campaigns.
@@ -345,40 +340,41 @@ export async function generateBannerImage(
   campaign: Campaign,
   analysis: ProductAnalysis
 ): Promise<GeneratedImage> {
-  // Tier 0 (best quality, paid — a few cents/image): fal.ai's hosted
-  // FLUX Kontext model editing the user's own uploaded photo. This is
-  // the tier that reliably achieves the dramatic, ad-quality look —
-  // unlike Gemini's free image-edit tier, whose practical free
-  // allowance is too small to depend on.
+  // Tier 0: fal.ai FLUX Kontext editing on uploaded photo.
   if (campaign.imageUrl && process.env.FAL_API_KEY) {
     try {
       return await editImageFal(campaign.imageUrl, DRAMATIC_EDIT_PROMPT);
     } catch (err) {
-      console.error("fal.ai image editing failed, falling back to Gemini:", err);
-      // fall through to tier 1
-    }
-  }
-
-  // Tier 1 (same quality tier, free but quota-limited): the same kind
-  // of generative edit via Gemini. Works when the daily free allowance
-  // for the image model hasn't been used up yet.
-  if (campaign.imageUrl) {
-    try {
-      const input = await fetchAsBase64(campaign.imageUrl);
-      return await geminiEditImage(input.base64, input.mimeType, DRAMATIC_EDIT_PROMPT);
-    } catch (err) {
       console.error(
-        "Gemini image editing failed, falling back to background removal:",
+        "fal.ai image editing failed, falling back to next image tier:",
         err
       );
-      // fall through to tier 2
     }
   }
 
-  // Tier 2 (reliable fallback): deterministic background removal +
-  // compositing. Not generative AI — a detection model cuts the actual
-  // uploaded product out and `sharp` places it on a clean gradient.
-  // Simpler look than tiers 0-1, but never fails due to AI demand/overload.
+  let geminiEditHitQuota = false;
+
+  // Tier 1: Gemini generative image edit (optional — quota-limited on free tier).
+  if (campaign.imageUrl && process.env.GEMINI_API_KEY) {
+    try {
+      const input = await fetchAsBase64(campaign.imageUrl);
+      return await geminiEditImage(
+        input.base64,
+        input.mimeType,
+        DRAMATIC_EDIT_PROMPT
+      );
+    } catch (err) {
+      geminiEditHitQuota = isQuotaOrRateLimitError(err);
+      console.error(
+        geminiEditHitQuota
+          ? "Gemini image editing hit quota/429 (optional edit tier), falling back:"
+          : "Gemini image editing failed (optional edit tier), falling back:",
+        err
+      );
+    }
+  }
+
+  // Tier 2: Deterministic background removal + compositing.
   if (campaign.imageUrl && process.env.POOF_API_KEY) {
     try {
       const cutout = await removeBackground(campaign.imageUrl);
@@ -389,14 +385,10 @@ export async function generateBannerImage(
         "Background removal/compositing failed, falling back to text-to-image:",
         err
       );
-      // fall through to tier 3
     }
   }
 
-  // Tier 3 (last resort): no uploaded photo, or all tiers above
-  // failed — generate a fresh image from the text description instead.
-  // This is the only tier where the output product may look different
-  // from what was actually uploaded.
+  // Tier 3: Text-to-image fallback.
   const prompt = `Professional e-commerce product photography of: ${campaign.productName} — ${campaign.description}.
 Key selling points to visually reflect: ${analysis.sellingPoints.join(", ")}.
 
@@ -404,17 +396,35 @@ Style: studio product shot, centered composition, plain solid-color or softly gr
 
 Strictly avoid: any human hands, people, body parts, lifestyle or candid settings, cluttered backgrounds, text, letters, numbers, logos or watermarks. The product must be the only subject, isolated against a simple background, like a premium product listing photo.`;
 
-  // AI_IMAGE_PROVIDER in .env: "gemini" (default), "pollinations", or
-  // "cloudflare" — Pollinations and Cloudflare need no Gemini quota at
-  // all, useful when Gemini's image model is overloaded. Both only do
-  // text-to-image, not editing the uploaded photo; Cloudflare's FLUX
-  // model gives noticeably better, watermark-free quality than
-  // Pollinations' anonymous tier.
-  if (process.env.AI_IMAGE_PROVIDER === "cloudflare") {
+  const imageProvider = process.env.AI_IMAGE_PROVIDER;
+  const hasCloudflare = Boolean(
+    process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN
+  );
+
+  if (imageProvider === "cloudflare") {
     return generateImageCloudflare(prompt);
   }
-  if (process.env.AI_IMAGE_PROVIDER === "pollinations") {
+
+  if (imageProvider === "pollinations") {
     return generateImagePollinations(prompt);
   }
-  return geminiGenerateImage(prompt);
+
+  // If Gemini already returned HTTP 429 in Tier 1 and Cloudflare is configured,
+  // avoid repeating a guaranteed-429 Gemini call.
+  if (geminiEditHitQuota && hasCloudflare) {
+    return generateImageCloudflare(prompt);
+  }
+
+  try {
+    return await geminiGenerateImage(prompt);
+  } catch (err) {
+    if (hasCloudflare) {
+      console.error(
+        "Gemini text-to-image failed, falling back to Cloudflare:",
+        err
+      );
+      return generateImageCloudflare(prompt);
+    }
+    throw err;
+  }
 }

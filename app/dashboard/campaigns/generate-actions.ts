@@ -1,4 +1,3 @@
-
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -6,62 +5,133 @@ import { getCampaignQueue } from "@/lib/queue";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
-// This no longer does any AI work itself — it just validates ownership,
-// marks the campaign as QUEUED, and hands the job to BullMQ. The actual
-// generation happens in workers/campaign-worker.ts, running as a
-// separate process. This keeps the app responsive even if many
-// campaigns are generating at once.
+export type QueueGenerationResult =
+  | { ok: true; status: "QUEUED" }
+  | { ok: false; alreadyRunning?: boolean; error: string };
 
-export async function generateCampaignContent(campaignId: string) {
+export async function generateCampaignContent(
+  campaignId: string
+): Promise<QueueGenerationResult> {
   const session = await getSession();
-  if (!session) throw new Error("Not authenticated");
+  if (!session) {
+    return { ok: false, error: "Not authenticated" };
+  }
 
   const campaign = await prisma.campaign.findUnique({
     where: { id: campaignId },
+    select: { id: true, userId: true, status: true },
   });
 
   if (!campaign || campaign.userId !== session.sub) {
-    throw new Error("Campaign not found");
+    return { ok: false, error: "Campaign not found" };
   }
 
-  await prisma.campaign.update({
-    where: { id: campaignId },
+  // Atomically guard against duplicate concurrent generation requests.
+  const claimed = await prisma.campaign.updateMany({
+    where: {
+      id: campaignId,
+      userId: session.sub,
+      status: { notIn: ["QUEUED", "GENERATING"] },
+    },
     data: { status: "QUEUED" },
   });
 
-  // Create/access the BullMQ queue only when actually needed.
-  await getCampaignQueue().add("generate", { campaignId });
+  if (claimed.count === 0) {
+    return {
+      ok: false,
+      alreadyRunning: true,
+      error: "Campaign generation is already in progress.",
+    };
+  }
+
+  try {
+    await getCampaignQueue().add("generate", { campaignId });
+  } catch (err) {
+    // Revert status if BullMQ could not accept the job.
+    await prisma.campaign.update({
+      where: { id: campaignId },
+      data: { status: campaign.status },
+    });
+    return {
+      ok: false,
+      error:
+        err instanceof Error ? err.message : "Failed to queue generation job.",
+    };
+  }
 
   revalidatePath(`/dashboard/campaigns/${campaignId}`);
   revalidatePath("/dashboard/campaigns");
   revalidatePath("/dashboard");
+
+  return { ok: true, status: "QUEUED" };
 }
 
-// Same idea, but only touches the banner image — skips re-writing the
-// blog and social copy, which were probably already fine.
-
-export async function regenerateCampaignImage(campaignId: string) {
+export async function regenerateCampaignImage(
+  campaignId: string
+): Promise<QueueGenerationResult> {
   const session = await getSession();
-  if (!session) throw new Error("Not authenticated");
+  if (!session) {
+    return { ok: false, error: "Not authenticated" };
+  }
 
   const campaign = await prisma.campaign.findUnique({
     where: { id: campaignId },
+    select: {
+      id: true,
+      userId: true,
+      status: true,
+      content: { select: { id: true } },
+    },
   });
 
   if (!campaign || campaign.userId !== session.sub) {
-    throw new Error("Campaign not found");
+    return { ok: false, error: "Campaign not found" };
   }
 
-  await prisma.campaign.update({
-    where: { id: campaignId },
+  if (!campaign.content) {
+    return {
+      ok: false,
+      error: "Generate campaign content first before regenerating the banner.",
+    };
+  }
+
+  const claimed = await prisma.campaign.updateMany({
+    where: {
+      id: campaignId,
+      userId: session.sub,
+      status: { notIn: ["QUEUED", "GENERATING"] },
+    },
     data: { status: "QUEUED" },
   });
 
-  // Create/access the BullMQ queue only when actually needed.
-  await getCampaignQueue().add("regenerate-image", {
-    campaignId,
-    imageOnly: true,
-  });
+  if (claimed.count === 0) {
+    return {
+      ok: false,
+      alreadyRunning: true,
+      error: "Generation is already in progress for this campaign.",
+    };
+  }
+
+  try {
+    await getCampaignQueue().add("regenerate-image", {
+      campaignId,
+      imageOnly: true,
+    });
+  } catch (err) {
+    await prisma.campaign.update({
+      where: { id: campaignId },
+      data: { status: campaign.status },
+    });
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Failed to queue image regeneration job.",
+    };
+  }
 
   revalidatePath(`/dashboard/campaigns/${campaignId}`);
+
+  return { ok: true, status: "QUEUED" };
 }
