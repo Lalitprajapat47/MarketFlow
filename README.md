@@ -1,368 +1,382 @@
-# MarketFlow AI
+<div align="center">
 
-### Multimodal Marketing Content Automation Engine
+# ⚡ MarketFlow AI
 
-**One product input → a complete marketing campaign.** MarketFlow AI takes a product's details and photo, then automatically generates an SEO blog post, platform-specific social media copy, and a professional marketing banner — and schedules it all for publishing to LinkedIn, X and WordPress.
+### Multimodal Marketing Content Automation & Multi-Platform Publishing Engine
 
-> B.Tech (CSE) Major Project · Sangam University, Bhilwara · 2026–2027
-> **Author:** Lalit Prajapat (2023BTCS026) · **Guide:** Dr. Pallavi Krishna Purohit
+**One product input → a complete, scheduled multi-channel marketing campaign.**  
+Generate SEO blog posts, platform-tailored social copy, hashtags, and 1:1 studio banners — then automatically schedule and publish them across **LinkedIn**, **Instagram**, **X**, and **WordPress**.
 
----
+[![Live Demo](https://img.shields.io/badge/Live_Demo-market--flow--mu.vercel.app-ff5421?style=for-the-badge&logo=vercel&logoColor=white)](https://market-flow-mu.vercel.app)
+[![Next.js](https://img.shields.io/badge/Next.js-16.3.4-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-5.20-2D3748?style=for-the-badge&logo=prisma&logoColor=white)](https://www.prisma.io/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-336791?style=for-the-badge&logo=postgresql&logoColor=white)](https://supabase.com/)
+[![Redis](https://img.shields.io/badge/Redis-Upstash_+_BullMQ-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://upstash.com/)
 
-## Table of Contents
+[Live App](https://market-flow-mu.vercel.app) · [System Architecture](#-system-architecture) · [AI Fallback Strategy](#-the-ai-provider-strategy) · [Quick Start](#-getting-started) · [Troubleshooting](#-troubleshooting)
 
-1. [The Problem](#the-problem)
-2. [Features](#features)
-3. [How It Works](#how-it-works)
-4. [Tech Stack](#tech-stack)
-5. [The AI Provider Strategy](#the-ai-provider-strategy)
-6. [Getting Started](#getting-started)
-7. [Environment Variables](#environment-variables)
-8. [Running the Project](#running-the-project)
-9. [Using the App](#using-the-app)
-10. [Project Structure](#project-structure)
-11. [Database Schema](#database-schema)
-12. [Docker](#docker)
-13. [Deploying to Render](#deploying-to-render)
-14. [Security](#security)
-15. [Troubleshooting](#troubleshooting)
-16. [Known Limitations](#known-limitations)
-17. [Future Scope](#future-scope)
+</div>
 
 ---
 
-## The Problem
+## 📌 Table of Contents
 
-Every time a business launches a product, its marketing team has to manually write the product copy, draft an SEO blog post, compose separate posts for each social platform, design a marketing banner, and schedule all of it — usually across five or six different tools. It is slow, repetitive, and inconsistent.
+1. [The Problem & Solution](#-the-problem--solution)
+2. [Key Features & Engineering Highlights](#-key-features--engineering-highlights)
+3. [System Architecture](#-system-architecture)
+4. [Publishing Job Lifecycle & Fault Tolerance](#-publishing-job-lifecycle--fault-tolerance)
+5. [The AI Provider Strategy](#-the-ai-provider-strategy)
+6. [Platform Integration Matrix](#-platform-integration-matrix)
+7. [Tech Stack](#-tech-stack)
+8. [Getting Started](#-getting-started)
+9. [Environment Variables](#-environment-variables)
+10. [Project Structure](#-project-structure)
+11. [Database Schema](#-database-schema)
+12. [Deployment (Vercel, Railway & Docker)](#-deployment-vercel-railway--docker)
+13. [Security](#-security)
+14. [Troubleshooting](#-troubleshooting)
+15. [Known Limitations & Future Scope](#-known-limitations--future-scope)
 
-MarketFlow AI collapses that entire workflow into a single dashboard: describe the product once, and the system produces and publishes everything else.
+---
 
-## Features
+## 🎯 The Problem & Solution
 
-**Content generation (chained AI pipeline)**
-- **Product analysis** — extracts target audience, selling points and tone guidance, which then feed every downstream step so all content stays consistent
-- **SEO blog post** — title, meta description and a Markdown body
-- **Social copy** — separate X, LinkedIn and Instagram posts plus hashtags
-- **Marketing banner** — the user's own product photo is transformed into an ad-quality banner (see [The AI Provider Strategy](#the-ai-provider-strategy))
-- **Regenerate image only** — retry just the banner without re-spending API quota on text that was already fine
+Launching a single product typically forces creators and teams to juggle 5–6 disconnected tools: an AI chat for product positioning, a document editor for SEO blogs, a design tool for banners, a spreadsheet for content calendars, and manual logins across LinkedIn, Instagram, X, and WordPress.
 
-**Platform & workflow**
-- **Background job queue** (Redis + BullMQ) — generation runs in a separate worker process, so the web app stays responsive under load
-- **Live progress** via Server-Sent Events — "Analyzing product… → Writing content… → Uploading banner… → Ready!" with no polling
-- **Scheduler** — pick a campaign, platform and time; a publishing worker posts it automatically
-- **OAuth publishing** — LinkedIn (OAuth 2.0), X (OAuth 2.0 + PKCE), WordPress (Application Passwords)
-- **Authentication** — email/password, bcrypt hashing, signed JWT in an httpOnly cookie, route protection via `proxy.ts`
+**MarketFlow AI** unifies this entire lifecycle into a single production-grade workspace:
+- **Describe the product once** (name, description, price, target audience, tone, and optional product photo).
+- **Asynchronous AI workers** generate consistent, fact-grounded assets in parallel without blocking the UI.
+- **Schedule in IST (`Asia/Kolkata`)**, and a fault-tolerant background publishing engine delivers posts automatically with atomic locking, stale-lock recovery, and bounded retries.
 
-**Production readiness**
-- Redis-backed rate limiting on auth endpoints
-- Structured JSON logging across the app and workers
-- Security headers, Docker + Docker Compose setup, Render blueprint
+---
 
-## How It Works
+## ✨ Key Features & Engineering Highlights
 
+### 🧠 Chained, Parallel AI Content Studio
+- **Product Analysis First:** Extracts target audience, verified selling points, and tone guidance before generating any copy so every channel stays 100% consistent.
+- **Parallel Asset Generation (`Promise.allSettled`):** Simultaneously generates:
+  - **SEO Blog Post** (title, meta description, structured Markdown article)
+  - **Social Copy** (LinkedIn, X, Instagram caption + curated hashtags)
+  - **1:1 Marketing Banner** (uploaded to Cloudinary CDN)
+- **Non-Fatal Banner Isolation:** If an external image provider hits a rate limit (e.g., HTTP `429`), the worker logs the error, persists the blog & social copy cleanly, and surfaces a clear warning to the user instead of failing the whole campaign.
+- **Image-Only Regeneration:** Retry only the banner image without overwriting or re-spending API quota on already-approved text.
+
+### ⚡ Real-Time UI Synchronization (Zero Manual Refresh)
+- **SSE + Authoritative Fallback Polling:** Streams live worker steps (`analyzing` → `generating` → `uploading` → `done`) via Redis Pub/Sub and Server-Sent Events (`/api/campaigns/[id]/events`) with 15s keep-alive heartbeats. If a proxy drops the SSE stream, the client seamlessly falls back to polling `/api/campaigns/[id]` until completion.
+- **Duplicate Job Prevention:** Atomic database status guards (`status: { notIn: ["QUEUED", "GENERATING"] }`) prevent double-clicks from enqueueing duplicate BullMQ jobs.
+- **Global Navigation Feedback:** Integrated top progress bar (`nextjs-toploader`), dark-obsidian toast alerts (`sonner`), and nested App Router loading skeletons.
+
+### 📅 IST-Aware Multi-Platform Scheduler & Analytics
+- **Timezone-Safe Scheduling:** `datetime-local` inputs are interpreted in `Asia/Kolkata (IST)` and persisted as `UTC` in PostgreSQL.
+- **Crash-Safe Publishing Worker:** 60-second repeatable scan, atomic Prisma `updateMany` post claiming (prevents duplicate publishing), 15-minute stale-lock recovery, and bounded backoff retries (`+1m`, `+5m`, max `3` attempts).
+- **Operational Analytics:** Real-time PostgreSQL-backed dashboard tracking total, published, pending, and failed posts along with publishing success rate.
+
+---
+
+## 🏗 System Architecture
+
+```mermaid
+flowchart TB
+    User["👤 User Browser<br/>https://market-flow-mu.vercel.app"]
+
+    subgraph Vercel["Vercel Web Application (Next.js 16.3.4 App Router)"]
+        UI["React 19 + Tailwind CSS<br/>Campaign Studio · Scheduler · Analytics"]
+        API["Server Actions · API Routes<br/>Auth (bcryptjs + jose) · OAuth Callbacks · SSE Stream"]
+    end
+
+    subgraph Data["Managed Data & Queue Layer"]
+        PG[("Supabase PostgreSQL<br/>Prisma ORM 5.20.0")]
+        Redis[("Upstash Redis<br/>BullMQ Queues + Pub/Sub")]
+    end
+
+    subgraph Workers["Containerised Background Workers (Dockerfile.worker)"]
+        CW["⚙️ campaign-worker (Concurrency: 2)<br/>1. Analyze Product<br/>2. Parallel: Blog + Social + Banner<br/>3. Upload to Cloudinary & Save DB"]
+        PW["⚙️ publishing-worker (Concurrency: 1)<br/>60s Scan · Stale Recovery (>15m)<br/>Atomic Claim · Retry (+1m/+5m)"]
+    end
+
+    subgraph External["External AI, Media & Publishing APIs"]
+        TextAI["Text AI<br/>NVIDIA Nemotron / Gemini"]
+        ImgAI["4-Tier Image Pipeline<br/>fal.ai → Gemini → Poof+sharp → Cloudflare"]
+        CDN["Cloudinary CDN"]
+        Social["Publishing APIs<br/>LinkedIn · Instagram · X · WordPress"]
+    end
+
+    User <-->|"HTTPS / SSE"| UI
+    UI <--> API
+    API <-->|"Prisma SQL"| PG
+    API <-->|"Enqueue / PubSub"| Redis
+
+    Redis <-->|"Jobs & Events"| CW
+    PG <-->|"Upsert Content"| CW
+    CW --> TextAI
+    CW --> ImgAI
+    CW --> CDN
+
+    Redis <-->|"60s Repeatable Scan"| PW
+    PG <-->|"Atomic Claim & Status"| PW
+    PW --> Social
 ```
-                         ┌────────────────────────┐
-   User fills form  ──▶ │   Next.js (App Router)  │
-   + uploads photo       └───────────┬────────────┘
-                                     │ enqueue job
-                                     ▼
-                              ┌─────────────┐
-                              │ Redis/BullMQ │
-                              └──────┬──────┘
-                                     │
-                                     ▼
-                      ┌──────────────────────────────┐
-                      │   Campaign Worker (Node.js)   │
-                      │                               │
-                      │   1. Analyze product          │
-                      │   2. ┌─ Blog                  │  ← run in parallel,
-                      │      ├─ Social copy           │    all fed by the
-                      │      └─ Banner image          │    same analysis
-                      │   3. Upload to Cloudinary     │
-                      │   4. Save to PostgreSQL       │
-                      └──────────────┬───────────────┘
-                                     │ progress events (Redis pub/sub)
-                                     ▼
-                          SSE stream ──▶ Browser (live status)
 
-   Scheduled posts ──▶ Publishing Worker (every 60s) ──▶ LinkedIn / X / WordPress
+---
+
+## 🔄 Publishing Job Lifecycle & Fault Tolerance
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: User schedules post (IST → UTC)
+    PENDING --> PROCESSING: 60s scan + atomic updateMany claim (attempts += 1)
+    PROCESSING --> PENDING: Stale lock recovery (>15 min without completion)
+    PROCESSING --> PUBLISHED: Platform API succeeds
+    PROCESSING --> RetryCheck: Platform API throws error
+    RetryCheck --> PENDING: attempts < 3 (backoff: +1m, then +5m)
+    RetryCheck --> FAILED: attempts >= 3 (lastError saved <= 1000 chars)
+    PUBLISHED --> [*]
+    FAILED --> [*]
 ```
 
-## Tech Stack
+---
 
-| Layer | Technology |
-|---|---|
-| Framework | Next.js 16 (App Router), React 19, TypeScript |
-| Styling | Tailwind CSS v4 |
-| Database | PostgreSQL + Prisma ORM |
-| Queue | Redis + BullMQ |
-| Auth | bcryptjs, jose (JWT), zod (validation) |
-| Text AI | Google Gemini · NVIDIA NIM (Nemotron) |
-| Image AI | fal.ai (FLUX Kontext) · Gemini image editing · Poof.bg · Cloudflare FLUX · Pollinations |
-| Image processing | sharp |
-| Storage | Cloudinary |
-| Publishing | LinkedIn Posts API · X API v2 · WordPress REST API |
-| DevOps | Docker, Docker Compose, Render Blueprint |
+## 🤖 The AI Provider Strategy
 
-## The AI Provider Strategy
+Free-tier AI APIs frequently experience quota limits (`429`), model retirements (`404`), or overload (`503`). MarketFlow AI uses **provider-selectable text generation** and a **4-tier image fallback chain** so upstream limits degrade gracefully instead of breaking campaigns.
 
-Free-tier AI APIs are unreliable — models get retired, demand spikes cause 503s, and daily quotas run out mid-demo. Rather than depend on any single provider, MarketFlow AI uses **tiered fallback chains**, so a failure at one tier degrades quality gracefully instead of breaking the feature.
-
-### Text generation (blog, social copy, analysis)
-
-Controlled by `AI_TEXT_PROVIDER`:
-
-| Value | Provider | Notes |
+### 1. Text Generation (`AI_TEXT_PROVIDER`)
+| Value | Provider | Production Model / Notes |
 |---|---|---|
-| `gemini` (default) | Google Gemini | Structured JSON output via `responseSchema` |
-| `nvidia` | NVIDIA NIM (Nemotron) | Free, OpenAI-compatible API |
+| `nvidia` | **NVIDIA NIM** *(Active in Production)* | `nvidia/nemotron-3-ultra-550b-a55b` — OpenAI-compatible API |
+| `gemini` | **Google Gemini** *(Selectable Default)* | Structured JSON output via `responseSchema` |
 
-### Banner image generation
+### 2. Banner Image Generation (4-Tier Automatic Fallback)
+`generateBannerImage()` walks through each tier in order and automatically falls through on quota/provider errors:
 
-`generateBannerImage()` tries each tier in order and falls through on failure:
-
-| Tier | Method | Cost | Preserves your product? | Result |
+| Tier | Provider / Method | Preserves Exact Product? | Cost / Quota | Output Quality |
 |---|---|---|---|---|
-| **0** | **fal.ai FLUX Kontext** (optional) — generative edit of your uploaded photo | Paid, a few cents/image | ✅ Yes | Dramatic, ad-quality (neon lighting, atmosphere, reflections) |
-| **1** | **Gemini image editing** (`gemini-3.1-flash-image`) — generative edit | **Paid only** (~$0.067 per 1K image, no free tier) — billing must be enabled on the key's Google project | ✅ Yes | Dramatic, ad-quality — same class of result as tier 0 |
-| **2** | **Poof.bg + sharp** — background removal + compositing | Free (100/month) | ✅ Yes (deterministic) | Clean product on a dark branded gradient — simpler, never fails |
-| **3** | **Text-to-image** — Cloudflare FLUX / Pollinations / Gemini | Free | ❌ Generates a new image | Last resort when there's no uploaded photo |
+| **Tier 0** | **fal.ai (FLUX Kontext)** | ✅ Yes | Paid (pay-per-image) | Dramatic studio lighting, reflections & atmosphere |
+| **Tier 1** | **Gemini Image Edit** | ✅ Yes | Paid / Quota-limited (`429`) | Dramatic studio ad banner |
+| **Tier 2** | **Poof.bg + `sharp`** | ✅ Yes *(Deterministic)* | Free tier (100/mo) | Clean product cutout on branded dark gradient — never fails |
+| **Tier 3** | **Cloudflare FLUX / Pollinations / Gemini** | ❌ Text-to-image | Free tier available | Last-resort generated product shot when no photo is uploaded |
 
-If `FAL_API_KEY` isn't set, tier 0 is skipped and Gemini becomes the first tier.
+---
 
-Tiers 0 and 1 are *generative* — they can produce the dramatic look, but depend on external capacity. Tier 2 is *not* generative AI: a detection model cuts out the real product and `sharp` composites it deterministically, so it works every time. This is what keeps the demo reliable when an AI provider is down.
+## 🌐 Platform Integration Matrix
 
-## Getting Started
+| Platform | Auth Method | Implementation | Production Verification |
+|---|---|---|---|
+| **LinkedIn** | OAuth 2.0 (Posts API) | ✅ Implemented | ✅ **Live Verified** (`Sheracodex Dev`) |
+| **Instagram** | Instagram Platform OAuth | ✅ Implemented *(requires hosted banner URL)* | ✅ **Live Verified** (`@gym_wallaah`) |
+| **X (Twitter)** | OAuth 2.0 + PKCE (API v2) | ✅ Implemented | ⚠️ Requires paid X API write credits |
+| **WordPress** | Site URL + Username + Application Password | ✅ Implemented | ⏳ Implemented (end-to-end unverified) |
+
+---
+
+## 🛠 Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend** | Next.js 16.3.4 (App Router), React 19, TypeScript, Tailwind CSS v4, Lucide React, Sonner, `nextjs-toploader` |
+| **Backend** | Node.js, Next.js Server Actions & API Route Handlers, Server-Sent Events (SSE) |
+| **Database & ORM** | PostgreSQL (Supabase), Prisma ORM 5.20.0 |
+| **Queue & Workers** | Redis (Upstash), BullMQ, IORedis, Docker (`Dockerfile.worker`) |
+| **Auth & Validation** | `bcryptjs`, `jose` (signed JWT in httpOnly cookie), `zod`, Redis rate-limiting |
+| **AI & Media** | NVIDIA NIM, Google Gemini, fal.ai, Poof.bg, `sharp`, Cloudflare Workers AI, Pollinations, Cloudinary |
+| **Deployment** | Vercel (Web App), Railway / Vercel Daemons (Workers), Docker Compose |
+
+---
+
+## 🚀 Getting Started
 
 ### Prerequisites
-
-- **Node.js 20+** and npm
+- **Node.js 20+** and `npm`
 - **Git**
-- (Optional) **Docker Desktop**, if you want the containerised stack
+- *(Optional)* **Docker Desktop** for running the full containerised stack locally
 
-### Installation
-
+### 1. Clone & Install
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/<your-username>/marketflow-ai.git
 cd marketflow-ai
 npm install --legacy-peer-deps
 ```
 
-`npm install` also runs `prisma generate` automatically (via `postinstall`), which needs internet access the first time to download Prisma's engine.
-
-### Set up the external services
-
-Everything below has a free tier except where noted. Create each account, then copy the value into your `.env` file.
-
-| Service | Purpose | Cost | Where |
-|---|---|---|---|
-| **PostgreSQL** | Database | Free | [Supabase](https://supabase.com) or [Neon](https://neon.tech) |
-| **Redis** | Job queue | Free | [Upstash](https://upstash.com) |
-| **Cloudinary** | Image storage | Free | [cloudinary.com](https://cloudinary.com) |
-| **Gemini** | Text + image AI | Text: free tier · **Image editing: paid only** (no free tier) | [AI Studio](https://aistudio.google.com/apikey) |
-| **Poof.bg** | Background removal | Free (100/mo) | [poof.bg](https://dash.poof.bg/auth/sign-up) |
-| **fal.ai** | Premium image editing | **Paid (prepaid, pay-per-image — check [current pricing](https://fal.ai/pricing))** | [fal.ai](https://fal.ai) |
-| **LinkedIn** | Publishing | Free | [Developer portal](https://www.linkedin.com/developers/apps) |
-| **NVIDIA NIM** | Backup text AI | Free | [build.nvidia.com](https://build.nvidia.com) |
-
-> **Getting the Supabase connection string:** click the green **Connect** button in the top bar → **Direct Connection** tab → copy the URI and replace `[YOUR-PASSWORD]` with your database password.
-
-> **Cloudinary upload preset:** Settings → Upload → Upload presets → *Add upload preset* → set **Signing mode** to **Unsigned**.
-
-> **LinkedIn app:** under *Products*, add both **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect**, then add `http://localhost:3000/api/integrations/linkedin/callback` as an authorised redirect URL.
-
-### Configure your environment
-
+### 2. Configure Environment & Database
 ```bash
 cp .env.example .env
-```
+# Fill in your keys (see Environment Variables below)
 
-Fill in the values — see the full reference below.
-
-### Create the database tables
-
-```bash
+npx prisma generate
 npx prisma migrate dev --name init
 ```
 
-## Environment Variables
+### 3. Run All 3 Processes Locally
+Open **three terminals** in the project root:
+
+```bash
+# Terminal 1 — Next.js Web Application (http://localhost:3000)
+npm run dev
+
+# Terminal 2 — AI Campaign Generation Worker
+npm run worker
+
+# Terminal 3 — Scheduled Post Publishing Worker
+npm run publisher
+```
+
+> **Note:** `npm run worker` must be running for **Generate content** jobs to process. If a campaign stays `QUEUED`, verify the worker process is active.
+
+---
+
+## 🔐 Environment Variables
+
+<details>
+<summary><strong>Click to expand the complete Environment Variables reference</strong></summary>
 
 | Variable | Required | Description |
 |---|---|---|
-| `DATABASE_URL` | ✅ | PostgreSQL connection string |
-| `AUTH_SECRET` | ✅ | Random string used to sign session tokens |
-| `REDIS_URL` | ✅ | `rediss://…` ioredis-style URL |
-| `NEXT_PUBLIC_APP_URL` | ✅ | Public URL of the app (used for OAuth redirects) |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | ✅ | Cloudinary cloud name |
-| `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | ✅ | Unsigned upload preset name |
-| `GEMINI_API_KEY` | ✅ | Gemini API key |
-| `GEMINI_MODEL` | ➖ | Text model — override if the default is retired (e.g. `gemini-3.8-flash`) |
-| `GEMINI_IMAGE_MODEL` | ➖ | Image model (default `gemini-3.1-flash-image`) |
-| `AI_TEXT_PROVIDER` | ➖ | `gemini` (default) or `nvidia` |
-| `NVIDIA_API_KEY` | ➖ | Needed only if `AI_TEXT_PROVIDER=nvidia` |
-| `NVIDIA_MODEL` | ➖ | Nemotron model ID |
-| `FAL_API_KEY` | ➖ | Enables tier 0 premium image editing |
-| `POOF_API_KEY` | ➖ | Enables tier 2 background removal |
-| `AI_IMAGE_PROVIDER` | ➖ | Text-to-image fallback: `gemini`, `pollinations`, `cloudflare` |
-| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | ➖ | Needed only for the Cloudflare fallback |
-| `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | ➖ | LinkedIn publishing |
-| `LINKEDIN_API_VERSION` | ➖ | `YYYYMM` version sent in the `LinkedIn-Version` header (default `202610`). LinkedIn retires each version after about a year, so bump it if posting fails with 426 |
-| `X_CLIENT_ID` / `X_CLIENT_SECRET` | ➖ | X publishing (pay-per-use credits needed to post) |
+| `DATABASE_URL` | ✅ | Supabase / PostgreSQL connection string |
+| `REDIS_URL` | ✅ | Upstash Redis `rediss://…` URL (used by BullMQ & SSE Pub/Sub) |
+| `AUTH_SECRET` | ✅ | Random 32-byte secret used by `jose` to sign sessions |
+| `NEXT_PUBLIC_APP_URL` | ✅ | Public app URL (used for OAuth redirect callbacks) |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | ✅ | Public Cloudinary cloud name |
+| `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | ✅ | Unsigned Cloudinary upload preset (restrict in Cloudinary dashboard) |
+| `AI_TEXT_PROVIDER` | ➖ | `nvidia` or `gemini` (default) |
+| `NVIDIA_API_KEY` / `NVIDIA_MODEL` | ➖ | Required when `AI_TEXT_PROVIDER=nvidia` (e.g. `nvidia/nemotron-3-ultra-550b-a55b`) |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | ➖ | Google Gemini text/image API key & model override |
+| `AI_IMAGE_PROVIDER` | ➖ | Tier 3 fallback: `cloudflare`, `pollinations`, or `gemini` |
+| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | ➖ | Required for Cloudflare Workers AI FLUX image fallback |
+| `FAL_API_KEY` | ➖ | Enables Tier 0 (`fal.ai` FLUX Kontext) studio image editing |
+| `POOF_API_KEY` | ➖ | Enables Tier 2 deterministic background removal |
+| `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | ➖ | LinkedIn OAuth credentials |
+| `LINKEDIN_API_VERSION` | ➖ | `YYYYMM` LinkedIn-Version header (e.g. `202610`) |
+| `INSTAGRAM_CLIENT_ID` / `INSTAGRAM_CLIENT_SECRET` | ➖ | Instagram Platform OAuth credentials |
+| `X_CLIENT_ID` / `X_CLIENT_SECRET` | ➖ | X (Twitter) OAuth 2.0 + PKCE credentials |
 
-✅ = required · ➖ = optional
-
-**Generating `AUTH_SECRET`:**
-
+**Generate a secure `AUTH_SECRET`:**
 ```bash
 # macOS / Linux / Git Bash
 openssl rand -base64 32
 
-# Windows (Command Prompt / PowerShell) — openssl isn't installed by default
+# Windows PowerShell / CMD
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-> After editing `.env`, **restart the dev server and the workers** — they only read it at startup.
+</details>
 
-## Running the Project
+---
 
-The app is three cooperating processes. Open **three terminals** in the project folder:
+## 📂 Project Structure
 
-```bash
-# Terminal 1 — the web app
-npm run dev
+<details>
+<summary><strong>Click to expand the directory tree</strong></summary>
 
-# Terminal 2 — AI generation worker
-npm run worker
-
-# Terminal 3 — scheduled-post publisher
-npm run publisher
+```text
+marketflow-ai/
+├── app/
+│   ├── (auth)/                       # Login & Register pages
+│   ├── api/
+│   │   ├── auth/                     # register / login / logout routes
+│   │   ├── campaigns/[id]/           # Authoritative GET endpoint & SSE /events stream
+│   │   └── integrations/             # LinkedIn, Instagram & X OAuth callbacks
+│   ├── dashboard/
+│   │   ├── analytics/                # PostgreSQL-backed operational analytics
+│   │   ├── campaigns/                # List, new, [id] detail, edit, loading & server actions
+│   │   ├── integrations/             # Connect / disconnect social accounts
+│   │   ├── scheduler/                # IST -> UTC post scheduler & publishing history
+│   │   └── settings/                 # Workspace settings
+│   └── layout.tsx                    # Root layout with GlobalFeedback (TopLoader + Sonner)
+├── components/
+│   ├── dashboard/                    # CampaignDetailClient, GenerateContentButton,
+│   │                                 # RegenerateImageButton, Sidebar, ScheduleForm, etc.
+│   └── GlobalFeedback.tsx            # Global route progress bar & toast notifications
+├── lib/
+│   ├── ai/                           # generate.ts, gemini.ts, nvidia.ts, fal.ts,
+│   │                                 # background-removal.ts, composite-banner.ts, cloudflare.ts
+│   ├── publishing/                   # linkedin.ts, instagram.ts, x.ts, wordpress.ts
+│   ├── auth.ts · session.ts · prisma.ts · redis.ts · queue.ts · cloudinary.ts · logger.ts
+├── workers/
+│   ├── campaign-worker.ts            # Parallel AI generation + Redis Pub/Sub progress
+│   └── publishing-worker.ts          # 60s scan, stale-lock recovery, atomic claim & retries
+├── prisma/schema.prisma              # 5 relational models & 4 PostgreSQL enums
+├── Dockerfile · Dockerfile.worker · docker-compose.yml · vercel.json
 ```
 
-Then open **http://localhost:3000**.
+</details>
 
-> The **worker must be running** for "Generate content" to do anything. If a campaign sits on `QUEUED` forever, the worker isn't running. The publisher is only needed for scheduled posts.
+---
 
-## Using the App
+## 🗄 Database Schema
 
-1. **Register** an account and log in
-2. **Campaigns → New campaign** — enter the product name, description, price, audience and tone, and upload a product photo
-3. Open the campaign and click **Generate content** — watch the live progress, then review the blog, social posts and banner
-4. Not happy with the banner? Click **Regenerate image only** (text is left untouched)
-5. **Integrations** — connect LinkedIn / X / WordPress
-6. **Scheduler → Schedule a post** — choose a campaign, platform and time; the publisher worker handles the rest
+Managed via `prisma/schema.prisma` with cascading deletes (`onDelete: Cascade`) and composite B-tree indexing on `scheduled_posts(status, scheduledAt)` for fast 60-second worker scans:
 
-## Project Structure
+| Model | Mapped Table | Responsibility |
+|---|---|---|
+| `User` | `users` | Account credentials (`passwordHash` via `bcryptjs`) |
+| `SocialAccount` | `social_accounts` | Per-user OAuth tokens / WordPress credentials (`@@unique([userId, platform])`) |
+| `Campaign` | `campaigns` | Product brief, tone, uploaded photo URL, lifecycle status (`DRAFT → QUEUED → GENERATING → READY / FAILED`) |
+| `CampaignContent` | `campaign_content` | 1:1 generated SEO blog, X/LinkedIn/Instagram copy, hashtags, Cloudinary banner URL |
+| `ScheduledPost` | `scheduled_posts` | Target platform, post body, UTC `scheduledAt`, `status`, `attempts`, `processingStartedAt`, `nextAttemptAt`, `lastError` |
 
-```
-app/
-├── (auth)/login, register            # Auth pages
-├── api/
-│   ├── auth/                         # register / login / logout
-│   ├── campaigns/[id]/events/        # SSE progress stream
-│   └── integrations/                 # LinkedIn + X OAuth connect/callback
-└── dashboard/
-    ├── campaigns/                    # list, new, [id] detail, [id]/edit, server actions
-    ├── scheduler/                    # scheduled posts + new-post form
-    ├── integrations/                 # connect/disconnect accounts
-    └── settings/
-components/dashboard/                 # Sidebar, ImageUpload, GenerateContentButton,
-                                      # RegenerateImageButton, ScheduleForm, …
-lib/
-├── ai/
-│   ├── generate.ts                   # chained pipeline + image-tier orchestration
-│   ├── gemini.ts   nvidia.ts         # text providers
-│   ├── fal.ts      background-removal.ts   composite-banner.ts
-│   └── cloudflare.ts   pollinations.ts      # image providers
-├── publishing/                       # linkedin.ts, x.ts, wordpress.ts
-├── auth.ts  session.ts  prisma.ts  redis.ts  queue.ts
-├── cloudinary.ts  rate-limit.ts  logger.ts
-workers/
-├── campaign-worker.ts                # AI generation jobs
-└── publishing-worker.ts              # due-post publisher
-prisma/schema.prisma
-proxy.ts                              # route protection (Next.js 16)
-Dockerfile  docker-compose.yml  render.yaml
-```
+---
 
-## Database Schema
+## ☁️ Deployment (Vercel, Railway & Docker)
 
-| Model | Purpose |
-|---|---|
-| `User` | Account, hashed password |
-| `Campaign` | Product details, uploaded image URL, status (`DRAFT → QUEUED → GENERATING → READY / FAILED`) |
-| `CampaignContent` | Generated SEO title, meta description, blog Markdown, X/LinkedIn/Instagram copy, hashtags, banner URL |
-| `ScheduledPost` | Platform, content, scheduled time, status (`PENDING / PUBLISHED / FAILED`) |
-| `SocialAccount` | Per-user OAuth tokens / WordPress credentials |
+### Production Architecture (Recommended)
+1. **Web Application:** Deployed on **Vercel** (`https://market-flow-mu.vercel.app`) serving the Next.js App Router, Server Actions, OAuth callbacks, and SSE endpoints over HTTPS.
+2. **Background Workers:** Deployed as persistent container processes via **Railway** or **Vercel Daemons** (`Dockerfile.worker` + `vercel.json`), sharing the same **Supabase PostgreSQL** and **Upstash Redis** instances.
 
-## Docker
-
+### Local / Self-Hosted Docker Compose
 ```bash
 docker compose up --build
 docker compose exec web npx prisma migrate deploy   # first run only
 ```
 
-This starts PostgreSQL, Redis, the web app and both workers from a single image. `docker-compose.yml` overrides `DATABASE_URL` and `REDIS_URL` to point at the containers; the rest of your `.env` (API keys) is still used.
+---
 
-## Deploying to Render
+## 🔒 Security
 
-A `render.yaml` Blueprint is included.
-
-1. Push the project to GitHub
-2. Render dashboard → **New → Blueprint** → select the repo
-3. Fill in the secret environment variables when prompted
-4. Set `NEXT_PUBLIC_APP_URL` to the `.onrender.com` URL, and update the OAuth redirect URIs in your LinkedIn/X apps to match
-5. Run migrations once from your machine: `DATABASE_URL="<prod url>" npx prisma migrate deploy`
-
-**Cost notes (as of 2026):**
-- The **web service** has a free tier (spins down after ~15 min idle; first request afterwards is slow).
-- **Background workers have no free tier** (~$7/month each). The zero-cost option is to deploy only the web app to Render and run `npm run worker` / `npm run publisher` on your own machine — they connect to the same cloud Postgres and Redis.
-- **Don't use Render's own Postgres/Redis** — free Postgres is deleted after 30 days and there is no free Redis. Keep using Supabase/Neon and Upstash.
-
-## Security
-
-- Passwords hashed with **bcrypt**; sessions are **signed JWTs in httpOnly cookies** (not readable by JavaScript)
-- Every dashboard route is gated by `proxy.ts`; every server action and API route re-checks that the resource belongs to the logged-in user
-- **Rate limiting** on login (10 / 15 min) and register (5 / hour) per IP, backed by Redis
-- OAuth uses `state` validation and **PKCE** for X
-- Security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`)
-- No secrets are committed — everything is read from environment variables
-
-## Troubleshooting
-
-| Symptom | Cause & fix |
-|---|---|
-| Campaign stuck on **QUEUED** / "Queuing job…" | The worker isn't running. Start `npm run worker` in a separate terminal. |
-| `404 … model is no longer available` | Google retired the model. Set `GEMINI_MODEL` in `.env` to a current name ([model list](https://ai.google.dev/gemini-api/docs/models)), restart the worker. |
-| `503 … high demand` | Temporary provider overload. Retry, or switch with `AI_TEXT_PROVIDER=nvidia`. |
-| `426 NONEXISTENT_VERSION` when posting to LinkedIn | The `LinkedIn-Version` header names a retired API version. Set `LINKEDIN_API_VERSION` in `.env` to a current `YYYYMM` ([active versions](https://learn.microsoft.com/en-us/linkedin/marketing/versioning)) and restart the publisher. |
-| `429 … exceeded your quota` on **image** editing | `gemini-3.1-flash-image` has **no free tier**, so the API returns 429 until billing is enabled on the Google project that owns the key (a new key or new Google account won't help). Enable billing in AI Studio, or rely on the Poof.bg fallback. |
-| Banner shows a *different* product | Tiers 0–2 all failed and it fell back to text-to-image. Check the worker log for the failing tier. |
-| `'openssl' is not recognized` (Windows) | Use the `node -e "…randomBytes…"` command above. |
-| Changes to `.env` have no effect | Restart `npm run dev` **and** the workers. |
-| `prisma generate` fails to download | Needs internet access to `binaries.prisma.sh`. |
-| `npm install` fails with an arborist error | Use `npm install --legacy-peer-deps`. |
-
-## Known Limitations
-
-- **X (Twitter) has no free API tier.** Since February 2026 the X API is pay-per-use: about $0.015 per post, or $0.20 if the post contains a link, paid from credits in the developer console. Connecting an account is free; publishing needs credits.
-- **Publishing is text-only for now** — the generated banner is not yet attached to LinkedIn/X posts.
-- **X access tokens expire after about 2 hours** and automatic token refresh isn't implemented yet, so schedule X posts soon after connecting (or reconnect). LinkedIn tokens last about 60 days.
-- **Instagram publishing isn't implemented** (it needs a Meta developer app and an Instagram professional account); it is listed under future scope.
-- **Gemini's image-editing model has no free tier** (text generation does). Dramatic banners need billing enabled on Gemini (about $0.067 per 1K image) or a fal.ai balance. Free tiers change often — the tiered fallback exists precisely because of this.
-- Pollinations' anonymous tier adds a small watermark and rate-limits to roughly one request every 15 seconds.
-- The in-app Markdown preview shows the blog source rather than rendered HTML.
-- Some Nemotron (`AI_TEXT_PROVIDER=nvidia`) responses may contain literal `\n` sequences in the blog text instead of real line breaks, because open-weight models don't always escape JSON strings cleanly. Gemini's schema-enforced output doesn't have this issue.
-- The fal.ai tier (tier 0) depends on a third-party paid API; if it errors, the worker log names the cause and the chain falls through to the next tier automatically.
-
-## Future Scope
-
-- More platforms — Instagram, Facebook, YouTube Shorts
-- Analytics dashboard — engagement and click-through per post
-- AI video / reels generation
-- A/B testing of captions and banner variants
-- Team collaboration with role-based access for agencies
-- Brand-voice fine-tuning per business
+- **Password & Session Security:** Passwords hashed with `bcryptjs`; sessions stored as signed `jose` JWTs in `httpOnly` cookies.
+- **Strict Ownership Enforcement:** Every protected `/dashboard` route, Server Action, and API handler verifies `campaign.userId === session.sub`.
+- **Rate Limiting & Headers:** Redis-backed rate limiting on auth routes, OAuth `state` + PKCE validation, and strict security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
+- **Secret Isolation:** All database, Redis, AI, and OAuth secrets remain strictly in server-side environment variables.
 
 ---
 
-<sub>MarketFlow AI · B.Tech Major Project · Sangam University, Bhilwara</sub>
+## 🩺 Troubleshooting
+
+<details>
+<summary><strong>Click to expand common issues & fixes</strong></summary>
+
+| Symptom | Cause & Fix |
+|---|---|
+| Campaign stuck on **QUEUED** | Worker isn't running. Start `npm run worker` locally or verify Railway/Daemon logs. |
+| `429 … exceeded your quota` on image edit | Gemini image-edit has no free tier. The 4-tier pipeline automatically logs the error and falls back to Tier 2 (`Poof.bg + sharp`) or Tier 3 (`Cloudflare FLUX`). |
+| `426 NONEXISTENT_VERSION` on LinkedIn | LinkedIn retired the configured API version. Update `LINKEDIN_API_VERSION` (`YYYYMM`) and restart the publisher worker. |
+| `503 … high demand` on text AI | Temporary upstream overload. Retry or switch `AI_TEXT_PROVIDER=nvidia`. |
+| `npm install` arborist error | Run `npm install --legacy-peer-deps`. |
+
+</details>
+
+---
+
+## 🗺 Known Limitations & Future Scope
+
+**Current Limitations**
+- **X (Twitter) API:** Requires pay-per-use developer credits for write/publish access.
+- **Token Encryption at Rest:** OAuth tokens are currently stored as protected PostgreSQL columns; application-level encryption at rest is planned for future hardening.
+- **Analytics Scope:** Tracks operational publishing metrics from PostgreSQL rather than external social-platform engagement APIs (likes/impressions).
+
+**Future Scope**
+- Facebook Page & YouTube Shorts publishing integrations
+- External social engagement & click-through analytics
+- Multi-user team workspaces with RBAC & content approval workflows
+- Application-level OAuth token encryption at rest & automated E2E test suite
+- Interactive drag-and-drop content calendar & reusable brand-voice presets
+
+---
+
+<div align="center">
+
+**B.Tech (CSE) Major Project · School of Engineering & Technology, Sangam University, Bhilwara**  
+**Author:** Lalit Prajapat (`2023BTCS026`) · **Supervisor:** Ms. Heena Kumawat · **HOD:** Dr. Pallavi Krishna Purohit
+
+</div>
