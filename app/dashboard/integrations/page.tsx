@@ -17,7 +17,7 @@ import type { SocialAccount } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 
-import { connectInstagram, disconnectAccount } from "./actions";
+import { disconnectAccount } from "./actions";
 
 import { ConnectWordPressForm } from "@/components/dashboard/ConnectWordPressForm";
 
@@ -462,15 +462,13 @@ export default async function IntegrationsPage({
                 </button>
               </form>
             ) : (
-              <form action={connectInstagram}>
-                <button
-                  type="submit"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-600 via-pink-500 to-orange-400 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:opacity-95"
-                >
-                  Connect Instagram
-                  <ArrowUpRight size={15} />
-                </button>
-              </form>
+              <a
+                href="/api/integrations/instagram/connect"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-600 via-pink-500 to-orange-400 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:opacity-95"
+              >
+                Connect Instagram
+                <ArrowUpRight size={15} />
+              </a>
             )}
             <p className="mt-3 text-center text-[11px] text-muted-light">
               Professional Creator or Business account required.
