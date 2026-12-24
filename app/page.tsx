@@ -266,6 +266,11 @@ export default async function Home() {
 
           <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-xs text-muted sm:flex-row">
             <p>© 2026 MarketFlow AI. All rights reserved.</p>
+            <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-muted">
+              <Link href="/privacy" className="transition hover:text-coral">Privacy Policy</Link>
+              <Link href="/terms" className="transition hover:text-coral">Terms of Service</Link>
+              <Link href="/data-deletion" className="transition hover:text-coral">Data Deletion</Link>
+            </div>
             <div className="flex items-center gap-3 font-mono text-[11px] text-muted-light">
               <a
                 href="https://www.linkedin.com/in/lalit-prajapat-019033206/"
