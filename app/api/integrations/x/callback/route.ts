@@ -16,10 +16,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard/integrations?error=x_state", appUrl));
   }
 
+  const clientId = process.env.X_CLIENT_ID;
+  const clientSecret = process.env.X_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    return NextResponse.redirect(
+      new URL("/dashboard/integrations?error=x_not_configured", appUrl)
+    );
+  }
+
   const redirectUri = `${appUrl}/api/integrations/x/callback`;
-  const basicAuth = Buffer.from(
-    `${process.env.X_CLIENT_ID}:${process.env.X_CLIENT_SECRET}`
-  ).toString("base64");
+  const basicAuth = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
 
   const tokenRes = await fetch("https://api.x.com/2/oauth2/token", {
     method: "POST",
