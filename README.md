@@ -5,7 +5,7 @@
 ### Multimodal Marketing Content Automation & Multi-Platform Publishing Engine
 
 **One product input → a complete, scheduled multi-channel marketing campaign.**  
-Generate SEO blog posts, platform-tailored social copy, hashtags, and 1:1 studio banners — then automatically schedule and publish them across **LinkedIn**, **Instagram**, **X**, and **WordPress**.
+Generate SEO blog posts, platform-tailored social copy, hashtags, and product banners when an image provider is available — then schedule and publish content across **LinkedIn**, **Instagram**, **X**, and **WordPress**.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-market--flow--mu.vercel.app-ff5421?style=for-the-badge&logo=vercel&logoColor=white)](https://market-flow-mu.vercel.app)
 [![Next.js](https://img.shields.io/badge/Next.js-16.3.4-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
