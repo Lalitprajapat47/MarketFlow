@@ -6,7 +6,6 @@ const nextConfig: NextConfig = {
   // Vercel uses its own build adapter, so disable standalone there.
   output: process.env.VERCEL ? undefined : "standalone",
 
-
   images: {
     remotePatterns: [
       {
