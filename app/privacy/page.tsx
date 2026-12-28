@@ -68,7 +68,7 @@ export default function PrivacyPolicyPage() {
         <h1 className="mt-3 text-4xl font-semibold tracking-tight text-navy">Privacy Policy</h1>
         <p className="mt-3 text-sm text-muted">Effective date: December 24, 2026</p>
         <p className="mt-7 leading-7 text-muted">
-          This Privacy Policy explains how MarketFlow AI ("MarketFlow AI", "we", "us", or "our") handles information when you use our website, workspace, content-generation tools, scheduling features, and connected publishing integrations.
+          This Privacy Policy explains how MarketFlow AI (&quot;MarketFlow AI&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) handles information when you use our website, workspace, content-generation tools, scheduling features, and connected publishing integrations.
         </p>
         <div className="mt-9 space-y-8">
           {sections.map((section) => (
