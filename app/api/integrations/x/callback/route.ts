@@ -65,7 +65,14 @@ export async function GET(req: NextRequest) {
   });
 
   const res = NextResponse.redirect(new URL("/dashboard/integrations?connected=x", appUrl));
-  res.cookies.set("x_oauth_state", "", { maxAge: 0, path: "/" });
-  res.cookies.set("x_oauth_verifier", "", { maxAge: 0, path: "/" });
+  const expiredCookieOptions = {
+    httpOnly: true,
+    secure: appUrl.startsWith("https://"),
+    sameSite: "lax" as const,
+    maxAge: 0,
+    path: "/",
+  };
+  res.cookies.set("x_oauth_state", "", expiredCookieOptions);
+  res.cookies.set("x_oauth_verifier", "", expiredCookieOptions);
   return res;
 }
