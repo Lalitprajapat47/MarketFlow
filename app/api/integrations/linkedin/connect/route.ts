@@ -27,6 +27,8 @@ export async function GET() {
   const res = NextResponse.redirect(authUrl.toString());
   res.cookies.set("li_oauth_state", state, {
     httpOnly: true,
+    secure: appUrl.startsWith("https://"),
+    sameSite: "lax",
     maxAge: 600,
     path: "/",
   });
