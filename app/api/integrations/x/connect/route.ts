@@ -40,11 +40,16 @@ export async function GET() {
   authUrl.searchParams.set("code_challenge_method", "S256");
 
   const res = NextResponse.redirect(authUrl.toString());
-  res.cookies.set("x_oauth_state", state, { httpOnly: true, maxAge: 600, path: "/" });
-  res.cookies.set("x_oauth_verifier", verifier, {
+  const cookieOptions = {
     httpOnly: true,
+    secure: appUrl.startsWith("https://"),
+    sameSite: "lax" as const,
     maxAge: 600,
     path: "/",
+  };
+  res.cookies.set("x_oauth_state", state, cookieOptions);
+  res.cookies.set("x_oauth_verifier", verifier, {
+    ...cookieOptions,
   });
   return res;
 }
