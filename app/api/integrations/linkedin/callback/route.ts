@@ -17,6 +17,14 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const clientId = process.env.LINKEDIN_CLIENT_ID;
+  const clientSecret = process.env.LINKEDIN_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    return NextResponse.redirect(
+      new URL("/dashboard/integrations?error=linkedin_not_configured", appUrl)
+    );
+  }
+
   const redirectUri = `${appUrl}/api/integrations/linkedin/callback`;
 
   const tokenRes = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
@@ -26,8 +34,8 @@ export async function GET(req: NextRequest) {
       grant_type: "authorization_code",
       code,
       redirect_uri: redirectUri,
-      client_id: process.env.LINKEDIN_CLIENT_ID!,
-      client_secret: process.env.LINKEDIN_CLIENT_SECRET!,
+      client_id: clientId,
+      client_secret: clientSecret,
     }),
   });
 
