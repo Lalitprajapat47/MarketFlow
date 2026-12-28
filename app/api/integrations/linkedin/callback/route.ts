@@ -65,6 +65,12 @@ export async function GET(req: NextRequest) {
   const res = NextResponse.redirect(
     new URL("/dashboard/integrations?connected=linkedin", appUrl)
   );
-  res.cookies.set("li_oauth_state", "", { maxAge: 0, path: "/" });
+  res.cookies.set("li_oauth_state", "", {
+    httpOnly: true,
+    secure: appUrl.startsWith("https://"),
+    sameSite: "lax",
+    maxAge: 0,
+    path: "/",
+  });
   return res;
 }
