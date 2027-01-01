@@ -1,5 +1,6 @@
 import type { SocialAccount } from "@prisma/client";
 import { requestWordPressApi } from "@/lib/security/wordpress-url";
+import { decryptSecret } from "@/lib/security/secrets";
 
 // WordPress Application Passwords are sent only to a validated, public HTTPS
 // endpoint. The shared request helper pins the resolved public IP and rejects
@@ -14,7 +15,7 @@ export async function publishToWordPress(
     throw new Error("Missing WordPress site details — try reconnecting the account.");
   }
 
-  const basicAuth = Buffer.from(`${meta.username}:${account.accessToken}`).toString(
+  const basicAuth = Buffer.from(`${meta.username}:${decryptSecret(account.accessToken)}`).toString(
     "base64"
   );
 
