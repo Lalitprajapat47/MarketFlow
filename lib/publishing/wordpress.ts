@@ -1,9 +1,9 @@
 import type { SocialAccount } from "@prisma/client";
+import { requestWordPressApi } from "@/lib/security/wordpress-url";
 
-// Self-hosted WordPress REST API using an Application Password —
-// a username + auto-generated password created in WP Admin under
-// Users → Profile → Application Passwords. No OAuth app registration
-// or approval process needed, unlike LinkedIn and X.
+// WordPress Application Passwords are sent only to a validated, public HTTPS
+// endpoint. The shared request helper pins the resolved public IP and rejects
+// redirects so credentials cannot be forwarded to an unvalidated host.
 export async function publishToWordPress(
   account: SocialAccount,
   title: string,
@@ -18,17 +18,22 @@ export async function publishToWordPress(
     "base64"
   );
 
-  const res = await fetch(`${meta.siteUrl}/wp-json/wp/v2/posts`, {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${basicAuth}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ title, content, status: "publish" }),
-  });
+  const response = await requestWordPressApi(
+    meta.siteUrl,
+    "/wp-json/wp/v2/posts",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title, content, status: "publish" }),
+    }
+  );
 
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`WordPress publish failed (${res.status}): ${body.slice(0, 300)}`);
+  if (!response.ok) {
+    throw new Error(
+      `WordPress publish failed (${response.status}): ${response.text.slice(0, 300)}`
+    );
   }
 }
