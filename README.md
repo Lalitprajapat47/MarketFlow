@@ -236,6 +236,7 @@ npm run publisher
 | `DATABASE_URL` | ✅ | Application database connection string (pooled URL if applicable) |\n| `DIRECT_URL` | ✅ for Prisma migrations | Direct PostgreSQL connection used by Prisma for migrations |
 | `REDIS_URL` | ✅ | Upstash Redis `rediss://…` URL (used by BullMQ & SSE Pub/Sub) |
 | `AUTH_SECRET` | ✅ | Random 32-byte secret used by `jose` to sign sessions |
+| `TOKEN_ENCRYPTION_KEY` | ✅ | Base64-encoded 32-byte AES-256-GCM key used to encrypt newly stored connected-account credentials |
 | `NEXT_PUBLIC_APP_URL` | ✅ | Public app URL (used for OAuth redirect callbacks) |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | ✅ | Public Cloudinary cloud name |
 | `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | ✅ | Unsigned Cloudinary upload preset (restrict in Cloudinary dashboard) |
@@ -251,7 +252,16 @@ npm run publisher
 | `META_APP_ID` / `META_APP_SECRET` / `META_LOGIN_CONFIG_ID` | ➖ | Meta App credentials and Login Configuration ID for Instagram Unified Login |
 | `X_CLIENT_ID` / `X_CLIENT_SECRET` | ➖ | X (Twitter) OAuth 2.0 + PKCE credentials |
 
-**Generate a secure `AUTH_SECRET`:**
+**Generate secure secrets:**
+```bash
+# Generate AUTH_SECRET and TOKEN_ENCRYPTION_KEY separately.
+openssl rand -base64 32
+openssl rand -base64 32
+```
+
+Set both values as server-side environment variables. Keep `TOKEN_ENCRYPTION_KEY` stable; changing it makes encrypted credentials unreadable. Existing plaintext credentials remain readable for compatibility and are encrypted when the account is reconnected.
+
+**Generate a secure `AUTH_SECRET` (Windows PowerShell / CMD):**
 ```bash
 # macOS / Linux / Git Bash
 openssl rand -base64 32
