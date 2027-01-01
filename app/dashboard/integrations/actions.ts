@@ -69,10 +69,10 @@ export async function connectWordPress(formData: FormData) {
     },
     update: {
       accountLabel: siteUrl,
-      accessToken: appPassword,
+      accessToken: normalizedAppPassword,
       meta: {
         siteUrl,
-        username,
+        username: normalizedUsername,
       },
     },
   });
