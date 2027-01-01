@@ -48,6 +48,8 @@ function isPublicIPv6(address: string): boolean {
   if (!value.startsWith("2") && !value.startsWith("3")) return false;
   if (
     value.startsWith("2001:db8:") ||
+    value.startsWith("2001:20:") ||
+    value.startsWith("3fff:") ||
     value.startsWith("2001:10:") ||
     value.startsWith("2001:0:") ||
     value.startsWith("2002:")
