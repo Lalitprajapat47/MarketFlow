@@ -1,5 +1,6 @@
 
 import type { SocialAccount } from "@prisma/client";
+import { decryptSecret } from "@/lib/security/secrets";
 
 const API_VERSION = process.env.META_GRAPH_API_VERSION || "v27.0";
 const BASE_URL = `https://graph.facebook.com/${API_VERSION}`;
@@ -58,6 +59,7 @@ export async function publishToInstagram(
   } | null;
 
   const instagramUserId = meta?.instagramUserId;
+  const accessToken = decryptSecret(account.accessToken);
 
   if (!instagramUserId) {
     throw new Error("Instagram account ID missing. Reconnect Instagram.");
@@ -75,7 +77,7 @@ export async function publishToInstagram(
   // 1. Create the image container.
   const container = await metaRequest(
     `${instagramUserId}/media`,
-    account.accessToken,
+    accessToken,
     {
       image_url: imageUrl,
       caption: caption.trim(),
@@ -93,7 +95,7 @@ export async function publishToInstagram(
   while (Date.now() < deadline) {
     const result = await metaRequest(
       container.id,
-      account.accessToken,
+      accessToken,
       { fields: "status_code" },
       "GET"
     );
@@ -116,7 +118,7 @@ export async function publishToInstagram(
   // 3. Publish the finished container.
   const published = await metaRequest(
     `${instagramUserId}/media_publish`,
-    account.accessToken,
+    accessToken,
     { creation_id: container.id }
   );
 
