@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { encryptSecret } from "@/lib/security/secrets";
 
 export async function GET(req: NextRequest) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -58,13 +59,13 @@ export async function GET(req: NextRequest) {
       userId: session.sub,
       platform: "LINKEDIN",
       accountLabel: userInfo.name || "LinkedIn account",
-      accessToken: tokenData.access_token,
+      accessToken: encryptSecret(tokenData.access_token),
       expiresAt: new Date(Date.now() + tokenData.expires_in * 1000),
       meta: { authorUrn: `urn:li:person:${userInfo.sub}` },
     },
     update: {
       accountLabel: userInfo.name || "LinkedIn account",
-      accessToken: tokenData.access_token,
+      accessToken: encryptSecret(tokenData.access_token),
       expiresAt: new Date(Date.now() + tokenData.expires_in * 1000),
       meta: { authorUrn: `urn:li:person:${userInfo.sub}` },
     },
