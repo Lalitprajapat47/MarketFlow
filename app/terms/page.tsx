@@ -58,7 +58,7 @@ export default function TermsPage() {
         <h1 className="mt-3 text-4xl font-semibold tracking-tight text-navy">Terms of Service</h1>
         <p className="mt-3 text-sm text-muted">Effective date: December 24, 2026</p>
         <p className="mt-7 leading-7 text-muted">
-          These Terms of Service ("Terms") govern your access to and use of MarketFlow AI. By creating an account or using the service, you agree to these Terms.
+          These Terms of Service (&quot;Terms&quot;) govern your access to and use of MarketFlow AI. By creating an account or using the service, you agree to these Terms.
         </p>
         <div className="mt-9 space-y-7">
           {sections.map((section) => (

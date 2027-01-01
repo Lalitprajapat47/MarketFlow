@@ -51,9 +51,6 @@ model SocialAccount {
 
 // ------------------------------------------------------------
 // Core marketing automation models
-// (Content generation + queue fields land in Phase 3/5;
-//  the columns are already modeled here so later phases don't
-//  require a breaking schema change.)
 // ------------------------------------------------------------
 
 enum CampaignStatus {

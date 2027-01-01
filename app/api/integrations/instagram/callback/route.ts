@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { encryptSecret } from "@/lib/security/secrets";
 
 type MetaError = { message?: string; code?: number };
 type MetaTokenResponse = { access_token?: string; expires_in?: number; error?: MetaError };
@@ -88,13 +89,13 @@ export async function GET(req: NextRequest) {
         userId: session.sub,
         platform: "INSTAGRAM",
         accountLabel,
-        accessToken,
+        accessToken: encryptSecret(accessToken),
         expiresAt: tokenData.expires_in ? new Date(Date.now() + tokenData.expires_in * 1000) : null,
         meta: { instagramUserId: verifyData.id, username, tokenType: "SYSTEM_USER", authMode: "UNIFIED_LOGIN" },
       },
       update: {
         accountLabel,
-        accessToken,
+        accessToken: encryptSecret(accessToken),
         expiresAt: tokenData.expires_in ? new Date(Date.now() + tokenData.expires_in * 1000) : null,
         meta: { instagramUserId: verifyData.id, username, tokenType: "SYSTEM_USER", authMode: "UNIFIED_LOGIN" },
       },

@@ -1,5 +1,6 @@
 
 import type { SocialAccount } from "@prisma/client";
+import { decryptSecret } from "@/lib/security/secrets";
 
 const X_API = "https://api.x.com/2";
 
@@ -49,7 +50,7 @@ async function uploadXImage(
   }
 
   const headers = {
-    Authorization: `Bearer ${account.accessToken}`,
+    Authorization: `Bearer ${decryptSecret(account.accessToken)}`,
   };
 
   // 1. Initialize upload.
@@ -221,7 +222,7 @@ export async function publishToX(
   const response = await fetch(`${X_API}/tweets`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${account.accessToken}`,
+      Authorization: `Bearer ${decryptSecret(account.accessToken)}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),

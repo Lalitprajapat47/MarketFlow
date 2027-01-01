@@ -5,45 +5,43 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import type { Platform } from "@prisma/client";
+import { normalizeWordPressSiteUrl, requestWordPressApi } from "@/lib/security/wordpress-url";
+import { encryptSecret } from "@/lib/security/secrets";
 
 export async function connectWordPress(formData: FormData) {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const siteUrl = (formData.get("siteUrl") as string)
-    ?.trim()
-    .replace(/\/$/, "");
+  const rawSiteUrl = formData.get("siteUrl");
+  const username = formData.get("username");
+  const appPassword = formData.get("appPassword");
 
-  const username = (formData.get("username") as string)?.trim();
-  const appPassword = (formData.get("appPassword") as string)?.trim();
-
-  if (!siteUrl || !username || !appPassword) {
+  if (
+    typeof rawSiteUrl !== "string" ||
+    typeof username !== "string" ||
+    typeof appPassword !== "string" ||
+    !rawSiteUrl.trim() ||
+    !username.trim() ||
+    !appPassword.trim()
+  ) {
     throw new Error("All WordPress fields are required.");
   }
 
-  let parsedUrl: URL;
-
-  try {
-    parsedUrl = new URL(siteUrl);
-  } catch {
-    throw new Error("Please enter a valid WordPress site URL.");
-  }
-
-  if (parsedUrl.protocol !== "https:") {
-    throw new Error("WordPress site URL must use HTTPS.");
-  }
+  const siteUrl = normalizeWordPressSiteUrl(rawSiteUrl);
+  const normalizedUsername = username.trim();
+  const normalizedAppPassword = appPassword.trim();
 
   const basicAuth = Buffer.from(
-    `${username}:${appPassword}`
+    `${normalizedUsername}:${normalizedAppPassword}`
   ).toString("base64");
 
-  const testRes = await fetch(
-    `${siteUrl}/wp-json/wp/v2/users/me`,
+  const testRes = await requestWordPressApi(
+    siteUrl,
+    "/wp-json/wp/v2/users/me",
     {
       headers: {
         Authorization: `Basic ${basicAuth}`,
       },
-      signal: AbortSignal.timeout(15000),
     }
   );
 
@@ -64,18 +62,18 @@ export async function connectWordPress(formData: FormData) {
       userId: session.sub,
       platform: "WORDPRESS",
       accountLabel: siteUrl,
-      accessToken: appPassword,
+      accessToken: encryptSecret(normalizedAppPassword),
       meta: {
         siteUrl,
-        username,
+        username: normalizedUsername,
       },
     },
     update: {
       accountLabel: siteUrl,
-      accessToken: appPassword,
+      accessToken: encryptSecret(normalizedAppPassword),
       meta: {
         siteUrl,
-        username,
+        username: normalizedUsername,
       },
     },
   });

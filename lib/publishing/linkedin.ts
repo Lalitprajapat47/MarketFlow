@@ -1,11 +1,12 @@
 
 import type { SocialAccount } from "@prisma/client";
+import { decryptSecret } from "@/lib/security/secrets";
 
 const DEFAULT_LINKEDIN_VERSION = "202610";
 
 function getHeaders(account: SocialAccount) {
   return {
-    Authorization: `Bearer ${account.accessToken}`,
+    Authorization: `Bearer ${decryptSecret(account.accessToken)}`,
     "LinkedIn-Version":
       process.env.LINKEDIN_API_VERSION || DEFAULT_LINKEDIN_VERSION,
     "X-Restli-Protocol-Version": "2.0.0",

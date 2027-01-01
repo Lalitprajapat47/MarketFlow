@@ -5,7 +5,7 @@
 ### Multimodal Marketing Content Automation & Multi-Platform Publishing Engine
 
 **One product input → a complete, scheduled multi-channel marketing campaign.**  
-Generate SEO blog posts, platform-tailored social copy, hashtags, and 1:1 studio banners — then automatically schedule and publish them across **LinkedIn**, **Instagram**, **X**, and **WordPress**.
+Generate SEO blog posts, platform-tailored social copy, hashtags, and product banners when an image provider is available — then schedule and publish content across **LinkedIn**, **Instagram**, **X**, and **WordPress**.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-market--flow--mu.vercel.app-ff5421?style=for-the-badge&logo=vercel&logoColor=white)](https://market-flow-mu.vercel.app)
 [![Next.js](https://img.shields.io/badge/Next.js-16.3.4-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
@@ -149,13 +149,13 @@ Free-tier AI APIs frequently experience quota limits (`429`), model retirements 
 | `gemini` | **Google Gemini** *(Selectable Default)* | Structured JSON output via `responseSchema` |
 
 ### 2. Banner Image Generation (4-Tier Automatic Fallback)
-`generateBannerImage()` walks through each tier in order and automatically falls through on quota/provider errors:
+`generateBannerImage()` attempts the configured image-editing and fallback methods. Optional providers are skipped when their required environment variables are absent; a failed tier continues to the next available path. The final text-to-image path may depict a similar product rather than preserve the exact uploaded item.
 
 | Tier | Provider / Method | Preserves Exact Product? | Cost / Quota | Output Quality |
 |---|---|---|---|---|
 | **Tier 0** | **fal.ai (FLUX Kontext)** | ✅ Yes | Paid (pay-per-image) | Dramatic studio lighting, reflections & atmosphere |
 | **Tier 1** | **Gemini Image Edit** | ✅ Yes | Paid / Quota-limited (`429`) | Dramatic studio ad banner |
-| **Tier 2** | **Poof.bg + `sharp`** | ✅ Yes *(Deterministic)* | Free tier (100/mo) | Clean product cutout on branded dark gradient — never fails |
+| **Tier 2** | **Poof.bg + `sharp`** | ✅ Yes *(when successful)* | Poof.bg plan limits apply | Clean product cutout on branded dark gradient; failures continue to Tier 3 |
 | **Tier 3** | **Cloudflare FLUX / Pollinations / Gemini** | ❌ Text-to-image | Free tier available | Last-resort generated product shot when no photo is uploaded |
 
 ---
@@ -165,7 +165,7 @@ Free-tier AI APIs frequently experience quota limits (`429`), model retirements 
 | Platform | Auth Method | Implementation | Production Verification |
 |---|---|---|---|
 | **LinkedIn** | OAuth 2.0 (Posts API) | ✅ Implemented | ✅ **Live Verified** (`Sheracodex Dev`) |
-| **Instagram** | Instagram Platform OAuth | ✅ Implemented *(requires hosted banner URL)* | ✅ **Live Verified** (`@gym_wallaah`) |
+| **Instagram** | Meta Instagram Business Login (Unified Login) | ✅ Implemented *(one connected Instagram account per user; requires a hosted banner URL)* | ✅ **Live Verified** (`@gym_wallaah`) |
 | **X (Twitter)** | OAuth 2.0 + PKCE (API v2) | ✅ Implemented | ⚠️ Requires paid X API write credits |
 | **WordPress** | Site URL + Username + Application Password | ✅ Implemented | ⏳ Implemented (end-to-end unverified) |
 
@@ -194,8 +194,8 @@ Free-tier AI APIs frequently experience quota limits (`429`), model retirements 
 
 ### 1. Clone & Install
 ```bash
-git clone https://github.com/<your-username>/marketflow-ai.git
-cd marketflow-ai
+git clone https://github.com/Lalitprajapat47/MarketFlow.git
+cd MarketFlow
 npm install --legacy-peer-deps
 ```
 
@@ -233,25 +233,35 @@ npm run publisher
 
 | Variable | Required | Description |
 |---|---|---|
-| `DATABASE_URL` | ✅ | Supabase / PostgreSQL connection string |
+| `DATABASE_URL` | ✅ | Application database connection string (pooled URL if applicable) |\n| `DIRECT_URL` | ✅ for Prisma migrations | Direct PostgreSQL connection used by Prisma for migrations |
 | `REDIS_URL` | ✅ | Upstash Redis `rediss://…` URL (used by BullMQ & SSE Pub/Sub) |
 | `AUTH_SECRET` | ✅ | Random 32-byte secret used by `jose` to sign sessions |
+| `TOKEN_ENCRYPTION_KEY` | ✅ | Base64-encoded 32-byte AES-256-GCM key used to encrypt newly stored connected-account credentials |
 | `NEXT_PUBLIC_APP_URL` | ✅ | Public app URL (used for OAuth redirect callbacks) |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | ✅ | Public Cloudinary cloud name |
 | `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | ✅ | Unsigned Cloudinary upload preset (restrict in Cloudinary dashboard) |
 | `AI_TEXT_PROVIDER` | ➖ | `nvidia` or `gemini` (default) |
 | `NVIDIA_API_KEY` / `NVIDIA_MODEL` | ➖ | Required when `AI_TEXT_PROVIDER=nvidia` (e.g. `nvidia/nemotron-3-ultra-550b-a55b`) |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | ➖ | Google Gemini text/image API key & model override |
-| `AI_IMAGE_PROVIDER` | ➖ | Tier 3 fallback: `cloudflare`, `pollinations`, or `gemini` |
-| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | ➖ | Required for Cloudflare Workers AI FLUX image fallback |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` / `GEMINI_IMAGE_MODEL` | ➖ | Google Gemini text and image API key & model overrides |
+| `AI_IMAGE_PROVIDER` | ➖ | Selects the final image path: `cloudflare`, `pollinations`, or default Gemini with Cloudflare fallback when configured |
+| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | ➖ | Enables Cloudflare Workers AI image generation and fallback |
 | `FAL_API_KEY` | ➖ | Enables Tier 0 (`fal.ai` FLUX Kontext) studio image editing |
-| `POOF_API_KEY` | ➖ | Enables Tier 2 deterministic background removal |
-| `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | ➖ | LinkedIn OAuth credentials |
+| `POOF_API_KEY` | ➖ | Enables the best-effort background-removal and compositing path |
+| `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | ➖ | LinkedIn OAuth credentials |\n| `META_GRAPH_API_VERSION` | ➖ | Meta Graph API version (defaults to the version in the application) |
 | `LINKEDIN_API_VERSION` | ➖ | `YYYYMM` LinkedIn-Version header (e.g. `202610`) |
-| `INSTAGRAM_CLIENT_ID` / `INSTAGRAM_CLIENT_SECRET` | ➖ | Instagram Platform OAuth credentials |
+| `META_APP_ID` / `META_APP_SECRET` / `META_LOGIN_CONFIG_ID` | ➖ | Meta App credentials and Login Configuration ID for Instagram Unified Login |
 | `X_CLIENT_ID` / `X_CLIENT_SECRET` | ➖ | X (Twitter) OAuth 2.0 + PKCE credentials |
 
-**Generate a secure `AUTH_SECRET`:**
+**Generate secure secrets:**
+```bash
+# Generate AUTH_SECRET and TOKEN_ENCRYPTION_KEY separately.
+openssl rand -base64 32
+openssl rand -base64 32
+```
+
+Set both values as server-side environment variables. Keep `TOKEN_ENCRYPTION_KEY` stable; changing it makes encrypted credentials unreadable. Existing plaintext credentials remain readable for compatibility and are encrypted when the account is reconnected.
+
+**Generate a secure `AUTH_SECRET` (Windows PowerShell / CMD):**
 ```bash
 # macOS / Linux / Git Bash
 openssl rand -base64 32

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { encryptSecret } from "@/lib/security/secrets";
 
 export async function GET(req: NextRequest) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -17,6 +18,14 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const clientId = process.env.LINKEDIN_CLIENT_ID;
+  const clientSecret = process.env.LINKEDIN_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    return NextResponse.redirect(
+      new URL("/dashboard/integrations?error=linkedin_not_configured", appUrl)
+    );
+  }
+
   const redirectUri = `${appUrl}/api/integrations/linkedin/callback`;
 
   const tokenRes = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
@@ -26,8 +35,8 @@ export async function GET(req: NextRequest) {
       grant_type: "authorization_code",
       code,
       redirect_uri: redirectUri,
-      client_id: process.env.LINKEDIN_CLIENT_ID!,
-      client_secret: process.env.LINKEDIN_CLIENT_SECRET!,
+      client_id: clientId,
+      client_secret: clientSecret,
     }),
   });
 
@@ -50,13 +59,13 @@ export async function GET(req: NextRequest) {
       userId: session.sub,
       platform: "LINKEDIN",
       accountLabel: userInfo.name || "LinkedIn account",
-      accessToken: tokenData.access_token,
+      accessToken: encryptSecret(tokenData.access_token),
       expiresAt: new Date(Date.now() + tokenData.expires_in * 1000),
       meta: { authorUrn: `urn:li:person:${userInfo.sub}` },
     },
     update: {
       accountLabel: userInfo.name || "LinkedIn account",
-      accessToken: tokenData.access_token,
+      accessToken: encryptSecret(tokenData.access_token),
       expiresAt: new Date(Date.now() + tokenData.expires_in * 1000),
       meta: { authorUrn: `urn:li:person:${userInfo.sub}` },
     },
@@ -65,6 +74,12 @@ export async function GET(req: NextRequest) {
   const res = NextResponse.redirect(
     new URL("/dashboard/integrations?connected=linkedin", appUrl)
   );
-  res.cookies.set("li_oauth_state", "", { maxAge: 0, path: "/" });
+  res.cookies.set("li_oauth_state", "", {
+    httpOnly: true,
+    secure: appUrl.startsWith("https://"),
+    sameSite: "lax",
+    maxAge: 0,
+    path: "/",
+  });
   return res;
 }

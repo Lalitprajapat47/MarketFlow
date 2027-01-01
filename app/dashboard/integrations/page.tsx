@@ -162,8 +162,8 @@ export default async function IntegrationsPage({
                 Publishing Channels
               </h2>
               <p className="mt-1 text-xs text-white/60">
-                Tokens are securely encrypted and used strictly for scheduled
-                campaign publishing.
+                Newly connected credentials are encrypted at rest and used only for
+                the publishing features you enable.
               </p>
             </div>
 
