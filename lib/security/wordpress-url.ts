@@ -147,8 +147,8 @@ export async function requestWordPressApi(
   options: WordPressRequestOptions = {}
 ): Promise<{ ok: boolean; status: number; text: string }> {
   const baseUrl = normalizeWordPressSiteUrl(siteUrl);
-  const url = new URL(`${baseUrl}/${endpoint.replace(/^\\/+/, "")}`);
-  const basePath = new URL(baseUrl).pathname.replace(/\\/+$/, "");
+  const url = new URL(`${baseUrl}/${endpoint.replace(/^[/]+/, "")}`);
+  const basePath = new URL(baseUrl).pathname.replace(/[/]+$/, "");
 
   if (
     url.origin !== new URL(baseUrl).origin ||
