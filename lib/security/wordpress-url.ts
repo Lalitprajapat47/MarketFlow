@@ -147,9 +147,13 @@ export async function requestWordPressApi(
   options: WordPressRequestOptions = {}
 ): Promise<{ ok: boolean; status: number; text: string }> {
   const baseUrl = normalizeWordPressSiteUrl(siteUrl);
-  const url = new URL(endpoint, `${baseUrl}/`);
+  const url = new URL(`${baseUrl}/${endpoint.replace(/^\\/+/, "")}`);
+  const basePath = new URL(baseUrl).pathname.replace(/\\/+$/, "");
 
-  if (url.origin !== new URL(baseUrl).origin || !url.pathname.startsWith("/wp-json/")) {
+  if (
+    url.origin !== new URL(baseUrl).origin ||
+    !url.pathname.startsWith(`${basePath}/wp-json/`)
+  ) {
     throw new Error("Invalid WordPress API endpoint.");
   }
 
