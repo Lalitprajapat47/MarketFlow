@@ -44,7 +44,7 @@ function isPublicIPv6(address: string): boolean {
   const value = address.toLowerCase().split("%")[0];
   // Only global-unicast space is allowed. Reject loopback, link-local,
   // unique-local, mapped, transition, and documentation ranges.
-  if (!value.startsWith("2")) return false;
+  if (!value.startsWith("2") && !value.startsWith("3")) return false;
   if (
     value.startsWith("2001:db8:") ||
     value.startsWith("2001:10:") ||
