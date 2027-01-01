@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import type { Platform } from "@prisma/client";
 import { normalizeWordPressSiteUrl, requestWordPressApi } from "@/lib/security/wordpress-url";
+import { encryptSecret } from "@/lib/security/secrets";
 
 export async function connectWordPress(formData: FormData) {
   const session = await getSession();
@@ -61,7 +62,7 @@ export async function connectWordPress(formData: FormData) {
       userId: session.sub,
       platform: "WORDPRESS",
       accountLabel: siteUrl,
-      accessToken: normalizedAppPassword,
+      accessToken: encryptSecret(normalizedAppPassword),
       meta: {
         siteUrl,
         username: normalizedUsername,
@@ -69,7 +70,7 @@ export async function connectWordPress(formData: FormData) {
     },
     update: {
       accountLabel: siteUrl,
-      accessToken: normalizedAppPassword,
+      accessToken: encryptSecret(normalizedAppPassword),
       meta: {
         siteUrl,
         username: normalizedUsername,
